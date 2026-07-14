@@ -12,7 +12,8 @@ the dogma is a set of (mostly deterministic) functions over it, a fold is struct
 Closer to a little compiler than a clock.
 
 No build system, no dependencies. HTML files open directly in a browser; the core runs in
-both browser and Node off one source. It is one of a family of tools 
+both browser and Node off one source. It is one of a family of little languages that render
+biology as engineering.
 
 ## Commands
 
