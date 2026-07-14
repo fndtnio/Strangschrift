@@ -6,6 +6,13 @@ dogma, and *draws* it as molecular cards, chains, and folds.
 
 *Strang* (strand) + *Schrift* (script): the written strand.
 
+![The Strangschrift playground on the human insulin gene: source on the left, the computed DNA, mRNA, and protein strands on the right](screenshot1.png)
+
+*The playground on the real human insulin gene (`INS`): the source on the left, the
+computed DNA → mRNA → protein strands on the right. The diagram **is** the
+computation — `translate` reproduces preproinsulin (NCBI NP&#95;000198) letter for
+letter, and long strands show their head with the rest counted (`+297 more nt`).*
+
 ```
 dna ATGCAGTCC        # a gene, as data
 mrna transcribe      # computed: the transcript
