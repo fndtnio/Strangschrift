@@ -1,0 +1,102 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## What this is
+
+Strangschrift is a **runnable sequence language for molecular biology**. You write a
+strand of DNA/RNA/protein as plain text; the language *computes* its chemistry and the
+central dogma (complement, transcribe, translate, splice, …) and *draws* it as molecular
+cards, chains, folds, and a 3-D helix. It is **not a simulation** — a sequence is data,
+the dogma is a set of (mostly deterministic) functions over it, a fold is structure.
+Closer to a little compiler than a clock.
+
+No build system, no dependencies. HTML files open directly in a browser; the core runs in
+both browser and Node off one source. It is one of a family of tools 
+
+## Commands
+
+```bash
+node --test               # run the full test suite (Node's built-in runner, zero deps)
+node --test --test-name-pattern "translate"   # run a subset by name
+./serve.sh [port]         # static server (default :8000) — the examples dropdown needs http://, not file://
+racket ... # N/A — this project is pure JS/HTML, unlike the rest of Hamburg
+```
+
+There is no lint step and no `package.json` (intentional — no deps today; `.gitignore`
+covers `node_modules/` only in case tooling is ever added).
+
+## The two registers (the load-bearing design idea)
+
+Every feature is either **COMPUTED** or **DECLARED**, and the boundary is kept bright on
+purpose — read `strangschrift.md` before adding anything:
+
+- **COMPUTED** — ground truth in every textbook/database (A *is* adenine; `translate` of a
+  real gene *is* its protein). The language knows these; you never re-declare chemistry.
+  Exact and self-falsifying — diffable against UniProt/NCBI.
+- **DECLARED** — what the language *cannot honestly derive* (a fold, a base-pairing in a
+  real structure, which stretches are exons, which chromatin is closed). You *state* it and
+  the tool **visualises the claim**, badged "declared" — it never fakes the derivation.
+  Predicting a fold from sequence is AlphaFold's job; the notation refuses to pretend.
+
+A related law when a function must "decide" something: **externalize choices, internalize
+facts.** A *choice* (which strand is the template? which reading frame?) is pushed OUT into
+composition so the user writes it down (`transcribe(reverse_complement(template))`); a
+*fact* (the complement/codon table, scan-to-AUG) is pulled IN as a computed constant.
+Functions stay pure and composable.
+
+## Architecture
+
+One pure **core** + several **renderers** that are pure views over it. The core is the only
+place language knowledge lives; renderers never re-implement chemistry.
+
+- `strangschrift.js` — the **core**: `parseModel(src)` + canonical chemistry (base/codon
+  tables, `complement`, `reverse_complement`, `transcribe`, `translate`, `splice`,
+  `locate`, `wire`, `mature`, dot-bracket parsing). No DOM. UMD-wrapped:
+  `window.Strangschrift` in the browser, `require()` in Node. **Strands are evaluated at
+  parse time** (the COMPUTED register is pure), so a parsed model carries each strand's
+  resolved sequence. Errors are per-line with a line number; a bad line never sinks the
+  good ones.
+- `strangschrift-render.js` — the 2-D **card renderer** (`S.createApp(refs)`); molecular
+  cards, strands as rows. This is what `index.html` uses.
+- `strangschrift-chain.js` — protein **chain view** (`StrangschriftChain.createChainView`);
+  bead-string backbone, and the declared secondary-structure fold cartoon.
+- `strangschrift-structure.js` — RNA **secondary structure / fold view**
+  (`Strangschrift2D.createFoldView`); radial layout from declared pairings, plays fold→cleave.
+- `strangschrift-3d.js` — **3-D** computed DNA double helix (`Strangschrift3D.createHelixView`);
+  loads three.js from CDN; the pure geometry is Node-testable.
+
+Each renderer is UMD-wrapped like the core and is paired with an embeddable viewer HTML
+(`player.html` cards, `player-chain.html`, `player-fold.html`, `player3d.html`). A viewer
+takes `?model=<name>.strang` (resolved against `examples/`), plus `&editor=0` / `&info=0`.
+
+- `index.html` — the **playground** app shell: editor, live validator, canvas, examples menu.
+- `examples/*.strang` — models from a single nucleotide up to real genes/proteins (insulin,
+  beta-globin, kinesin). These are the regression corpus.
+
+## Deep reference
+
+- `strangschrift.md` — **the language reference**: full grammar, every keyword, and the
+  rung-by-rung history (rungs 1–12) of *why each feature exists*. The "Next gaps" section
+  lists what each rung is expected to expose next. **Read this before extending the language.**
+- `README.md` — the public-facing overview and embedding guide.
+
+## Working rules for this repo
+
+- **Design rule (hold to it):** add a feature — a keyword, transform, or visual — only when
+  a real example forces it. Never speculatively. Each addition ships as a runnable
+  `.strang` example *and* tests, so the regression net grows with the language.
+- **Extend `strangschrift.test.js` whenever you touch the core.** The suite covers the
+  canonical tables, the parser, the pure layout/geometry helpers, and that every on-disk
+  `.strang` file parses clean.
+- Keep chemistry in the core only; renderers stay pure views. If a renderer needs a fact,
+  it comes from the parsed model, not a re-derivation.
+- Never draw a DECLARED thing as though it were COMPUTED (or vice versa) — the badge is the
+  point.
+
+## Design language
+
+Light **engineering-paper** theme, shared with the family: paper `#f7f2e6`, ink `#22304a`,
+one colour per base (A teal, C water, G gold, T vermilion, U violet). Fraunces (italic
+headings) + IBM Plex Mono. Glyphs encode real chemistry — a pyrimidine is one 6-ring, a
+purine a fused 6+5-ring (bicyclic vs monocyclic, made visible).

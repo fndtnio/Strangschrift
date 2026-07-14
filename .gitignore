@@ -10,3 +10,6 @@
 # Node (only if tooling is ever added; there are no deps today)
 node_modules/
 npm-debug.log*
+
+# Org-mode notes (kept out of the public repo)
+*.org
