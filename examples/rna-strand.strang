@@ -1,0 +1,10 @@
+# An RNA strand — the "enum of life" made runnable (for the RNA chapter)
+#
+# RNA is a chain of four symbols: A U G C. Here that chain is a TYPED object, not
+# just a list of letters — the `rna` type admits only A, U, G, C. Write a T and the
+# validator stops you, because thymine is DNA's base, not RNA's. The 5' and 3' ends
+# mark direction; the chain is read and built 5' -> 3'.
+#
+# This is the same array the text shows — now alive. Edit it and it redraws.
+
+rna chain = AUGCAUAG

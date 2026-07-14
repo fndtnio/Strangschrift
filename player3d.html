@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Strangschrift · 3D player</title>
+<!--
+  Strangschrift 3D player (Stage A: the DNA double helix). A SECOND player next
+  to player.html: same core, same paper theme, but the stage is a three.js scene
+  driven by strangschrift-3d.js instead of the 2D card canvas. Read-only — the
+  sub-cell level is static and, for now, so is this view: you pick a stock model
+  and turn the helix, you don't edit it. (Editing stays text-canonical: when it
+  comes, it edits the .strang and the helix redraws — the 3D is a view, never the
+  source.) It replaces the hand-coded dna_double_helix.html.
+
+    player3d.html                       → default stock model (dna-helix)
+    player3d.html?model=dna-base.strang → a specific .strang, fetched
+    player3d.html?examples=0            → hide the stock-example picker (clean iframe)
+    player3d.html?source=0             → hide the read-only source pane
+-->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,600;1,9..144,500&family=IBM+Plex+Mono:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --paper:#f7f2e6; --paper-deep:#efe7d3; --ink:#22304a; --ink-soft:rgba(34,48,74,0.55);
+    --ink-faint:rgba(34,48,74,0.18); --vermilion:#c8451f; --teal:#1f7a6d; --water:#3d7fa6; --gold:#b98a1d; --violet:#7b5cd6;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body {
+    background: var(--paper);
+    background-image:
+      repeating-linear-gradient(0deg,  transparent 0 23px, rgba(34,48,74,0.045) 23px 24px),
+      repeating-linear-gradient(90deg, transparent 0 23px, rgba(34,48,74,0.045) 23px 24px);
+    color: var(--ink);
+    font-family: 'IBM Plex Mono', monospace;
+    padding: 12px;
+    display: flex; flex-direction: column;
+    overflow: hidden;
+  }
+
+  .toolbar { flex: none; display: flex; align-items: baseline; gap: 12px; margin-bottom: 10px; flex-wrap: wrap; }
+  .toolbar .title { font-family: 'Fraunces', serif; font-style: italic; font-size: 18px; }
+  .toolbar .title b { font-weight: 600; font-style: normal; }
+  .toolbar .spacer { flex: 1; }
+  .toolbar label { font-size: 10px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-soft); }
+  select, button {
+    font-family: 'IBM Plex Mono', monospace; font-size: 12px; color: var(--ink);
+    background: #fbf8ef; border: 2px solid var(--ink); box-shadow: 2px 2px 0 rgba(34,48,74,0.18);
+    padding: 5px 9px; cursor: pointer;
+  }
+  button:active { box-shadow: none; transform: translate(2px,2px); }
+
+  .workspace { flex: 1; display: grid; grid-template-columns: 6fr 11fr; gap: 12px; min-height: 0; }  /* code left, canvas right */
+  .workspace.no-source { grid-template-columns: 1fr; }
+  .workspace.no-source .col-src { display: none; }
+  .col { display: flex; flex-direction: column; gap: 7px; min-height: 0; min-width: 0; }
+
+  .stage-wrap {
+    flex: 1; position: relative; border: 2px solid var(--ink);
+    box-shadow: 3px 3px 0 rgba(34,48,74,0.18); background-color: #fbf8ef;
+    background-image: radial-gradient(120% 90% at 50% 20%, #ffffff 0%, #f4eeddff 70%, #ece3ccff 100%);
+    min-height: 240px; overflow: hidden;
+  }
+  #stage { position: absolute; inset: 0; }
+  #stage canvas { display: block; width: 100% !important; height: 100% !important; }
+  .stage-corner { position: absolute; top: 10px; left: 12px; font-size: 10px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--ink-soft); pointer-events: none; }
+  .stage-hint { position: absolute; bottom: 10px; right: 12px; font-size: 10px; color: var(--ink-soft); font-style: italic; font-family: 'Fraunces', serif; pointer-events: none; }
+  .legend { position: absolute; bottom: 10px; left: 12px; display: flex; gap: 12px; font-size: 11px; color: var(--ink-soft); pointer-events: none; }
+  .legend span { display: inline-flex; align-items: center; gap: 5px; }
+  .legend i { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+
+  #caption {
+    flex: none; background: #fbf8ef; border: 2px solid var(--ink); box-shadow: 3px 3px 0 rgba(34,48,74,0.18);
+    padding: 8px 11px; font-size: 11.5px; line-height: 1.5;
+  }
+  #caption .t { font-weight: 500; }
+  #caption .t.err { color: var(--vermilion); }
+  #caption .d { color: var(--ink-soft); }
+  #caption .badge { display: inline-block; font-size: 9px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--teal); border: 1px solid var(--teal); border-radius: 2px; padding: 1px 5px; margin-right: 7px; }
+
+  .panel-label { font-size: 9px; letter-spacing: 0.2em; text-transform: uppercase; color: var(--ink-soft); flex: none; }
+  #source {
+    flex: 1; min-height: 200px; width: 100%; background: #fbf8ef; border: 2px solid var(--ink);
+    box-shadow: 3px 3px 0 rgba(34,48,74,0.18); color: var(--ink); overflow: auto;
+    font-family: 'IBM Plex Mono', monospace; font-size: 12.5px; line-height: 1.55; padding: 10px 12px;
+    white-space: pre; tab-size: 2;
+  }
+  .src-note { flex: none; font-size: 10px; color: var(--ink-soft); font-style: italic; font-family: 'Fraunces', serif; }
+
+  /* two columns down to ~640px (fits short book embeds); only phones stack */
+  @media (max-width: 640px) {
+    body { overflow: auto; }
+    /* flex column, not a 1-col grid — see player.html: a height-splitting grid
+       overflows rows in a short fixed-height embed and overlaps the header. */
+    .workspace { display: flex; flex-direction: column; }
+    .stage-wrap { min-height: 300px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="toolbar">
+  <div class="title"><b>Strangschrift</b> · the strand in 3D</div>
+  <div class="spacer"></div>
+  <span class="pick"><label for="examples">example&nbsp;</label>
+  <select id="examples"></select></span>
+  <button id="reset" title="recenter and resume the slow spin">reset view</button>
+</div>
+
+<div class="workspace" id="workspace">
+  <div class="col col-src">
+    <div class="panel-label">source — the strand it's drawing (read-only)</div>
+    <div id="source">…</div>
+    <div class="src-note">read-only for now. this view computes the helix; it never declares one.</div>
+  </div>
+  <div class="col col-stage">
+    <div class="stage-wrap">
+      <div id="stage"></div>
+      <div class="stage-corner">DNA</div>
+      <div class="legend">
+        <span><i style="background:#1f7a6d"></i>A</span>
+        <span><i style="background:#c8451f"></i>T</span>
+        <span><i style="background:#b98a1d"></i>G</span>
+        <span><i style="background:#3d7fa6"></i>C</span>
+      </div>
+      <div class="stage-hint">drag to turn · scroll to zoom</div>
+    </div>
+    <div id="caption"><span class="t">loading…</span></div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="strangschrift.js"></script>
+<script src="strangschrift-3d.js"></script>
+<script>
+"use strict";
+(() => {
+const byId = id => document.getElementById(id);
+const q = new URLSearchParams(location.search);
+const workspace = byId("workspace");
+if (q.get("source") === "0") workspace.classList.add("no-source");
+
+// stock examples — Stage A ships the DNA duplex. (The RNA bend is Stage B: it
+// needs the DECLARED-structure keyword the language doesn't have yet.)
+const EXAMPLES = [
+  { file: "dna-helix.strang", label: "DNA double helix" },
+  { file: "dna-base.strang",  label: "DNA base pair (short)" },
+];
+
+const sel = byId("examples");
+for (const ex of EXAMPLES) {
+  const o = document.createElement("option");
+  o.value = ex.file; o.textContent = ex.label;
+  sel.appendChild(o);
+}
+if (q.get("examples") === "0") sel.closest(".pick").style.display = "none";
+
+const caption = byId("caption");
+function showStatus(s) {
+  if (!s) return;
+  if (s.ok) {
+    caption.innerHTML =
+      '<span class="badge">computed</span><span class="t">' + esc(s.title) + '</span>' +
+      (s.detail ? '<br><span class="d">' + esc(s.detail) + '</span>' : '');
+  } else {
+    caption.innerHTML =
+      '<span class="t err">' + esc(s.title) + '</span>' +
+      (s.detail ? '<br><span class="d">' + esc(s.detail) + '</span>' : '');
+  }
+}
+const esc = t => String(t).replace(/[&<>]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
+
+const view = Strangschrift3D.createHelixView({
+  container: byId("stage"),
+  onStatus: showStatus,
+});
+byId("reset").addEventListener("click", () => view.resetView());
+
+// bare filenames resolve to the examples/ folder; explicit paths pass through
+const modelPath = f => f && !f.includes("/") ? "examples/" + f : f;
+function loadFile(file) {
+  fetch(modelPath(file))
+    .then(r => { if (!r.ok) throw new Error("HTTP " + r.status); return r.text(); })
+    .then(text => { byId("source").textContent = text.replace(/\s+$/, ""); view.load(text); })
+    .catch(err => {
+      byId("source").textContent = "# could not load " + file + "\n# " + err.message;
+      showStatus({ ok: false, title: "could not load model", detail: file + " — " + err.message });
+    });
+}
+
+sel.addEventListener("change", () => loadFile(sel.value));
+
+// URL ?model= wins; otherwise the first stock example.
+const urlModel = q.get("model");
+const start = urlModel || EXAMPLES[0].file;
+// reflect the choice in the dropdown if it's one of the stock files
+for (const o of sel.options) if (o.value === start) sel.value = start;
+if (urlModel && ![...sel.options].some(o => o.value === urlModel)) {
+  const o = document.createElement("option");
+  o.value = urlModel; o.textContent = urlModel; o.selected = true;
+  sel.insertBefore(o, sel.firstChild);
+}
+loadFile(start);
+})();
+</script>
+</body>
+</html>

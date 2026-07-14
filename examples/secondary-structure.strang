@@ -1,0 +1,20 @@
+# secondary structure — the declared fold, drawn (a schematic)
+#
+# Rung 6 let you declare an RNA fold with dot-bracket. This is the protein sibling:
+# you STATE the secondary structure — one mark per residue, H (helix), E (strand /
+# sheet), C (coil) — and the tool draws the cartoon: helices as coiled ribbons,
+# sheets as arrows, coil as a thin line, all in sequence order.
+#
+# The honesty is the whole point. Which residues are helix or sheet CANNOT be
+# computed from the sequence — that is the folding problem AlphaFold cracked — so it
+# is DECLARED: a claim you make (from a solved structure, or, here, a teaching
+# example). The tool draws your claim and labels it "declared"; it never pretends to
+# have predicted it, and it never shows the 3-D packing (that's the fold itself).
+#
+# BOTH the sequence and the shape below are ILLUSTRATIVE — a made-up peptide to show
+# what the notation renders as: a short coil, a helix, a turn, a beta-hairpin (two
+# strands, antiparallel), and a tail. Swap in a real protein and paste its real
+# secondary structure (DSSP letters) and it draws that instead.
+
+protein demo = MKQLEDKVEELLSKNYHLENEVARLKKLVGERGSLHAAML
+structure fold = shape(demo, "CCHHHHHHHHHHHHHHCCEEEEEECCEEEEEECCCCCCCC")

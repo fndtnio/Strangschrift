@@ -1,0 +1,41 @@
+# the amino acids — the 20-letter alphabet proteins are written in
+#
+# Every amino acid has the SAME backbone (the N–Cα–C skeleton that links into the
+# chain) and ONE variable part: the side chain, the R-group, hanging off the Cα.
+# Each card below draws that shared backbone identically — backbone, backbone,
+# backbone — and colours only the R-group, by the side chain's CHEMISTRY:
+#   hydrophobic (gold) — hides from water, tucks into the core
+#   polar       (teal) — likes water, faces out
+#   acidic      (red)  — carries a negative charge
+#   basic       (blue) — carries a positive charge
+#
+# That colour pattern down a chain is what folds a protein (see the kinesin chain).
+# Here are all 20, grouped by class.
+
+# hydrophobic
+amino A
+amino G
+amino I
+amino L
+amino M
+amino F
+amino P
+amino W
+amino V
+
+# polar
+amino S
+amino T
+amino N
+amino Q
+amino C
+amino Y
+
+# acidic
+amino D
+amino E
+
+# basic
+amino R
+amino H
+amino K

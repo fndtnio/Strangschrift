@@ -1,0 +1,20 @@
+# insulin — a real gene, end to end (the central dogma, for real)
+#
+# Everything before this was the machinery on toy strands. This is the payoff:
+# the ACTUAL human insulin gene (INS), its coding sequence straight from the
+# reference genome — all 333 letters. Transcribe it, translate it, and out comes
+# preproinsulin: the 110-amino-acid precursor your pancreas makes and then snips
+# into the insulin that controls your blood sugar.
+#
+# Nothing here is hand-drawn or asserted. translate() runs the real genetic code
+# on the real sequence, and the result matches the protein database (NCBI
+# NP_000198) letter for letter. The diagram IS the computation — you can check it.
+#
+# The strands are long, so the view shows the first rows and counts the rest:
+# enough to feel the scale without drowning the code.
+
+dna ins = ATGGCCCTGTGGATGCGCCTCCTGCCCCTGCTGGCGCTGCTGGCCCTCTGGGGACCTGACCCAGCCGCAGCCTTTGTGAACCAACACCTGTGCGGCTCACACCTGGTGGAAGCTCTCTACCTAGTGTGCGGGGAACGAGGCTTCTTCTACACACCCAAGACCCGCCGGGAGGCAGAGGACCTGCAGGTGGGGCAGGTGGAGCTGGGCGGGGGCCCTGGTGCAGGCAGCCTGCAGCCCTTGGCCCTGGAGGGGTCCCTGCAGAAGCGTGGCATTGTGGAACAATGCTGTACCAGCATCTGCTCCCTCTACCAGCTGGAGAACTACTGCAACTAG
+
+rna mrna = transcribe(ins)               # DNA -> RNA, a per-base T -> U
+
+protein preproinsulin = translate(mrna)  # scan to the first AUG, read codons to the stop

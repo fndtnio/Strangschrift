@@ -1,0 +1,19 @@
+# beta-globin — the chapter's "Try It", made runnable (translate, rung 5)
+#
+# This chapter asks you to write a function that takes an mRNA and returns the
+# protein. That function is `translate`. Here is the real input the chapter uses —
+# the first 39 bases of human beta-globin mRNA (the protein that carries oxygen in
+# your blood) — written in codons so the triplets line up.
+#
+# translate does the whole job: scan 5'->3' for the first START (AUG = Met), then read
+# codon by codon, each looked up in the genetic code — which the language KNOWS (it's a
+# fact, the same table printed in this chapter, not something you re-declare) — until a
+# STOP. These 39 bases are only the start of the gene, so there's no stop codon in the
+# slice; translate reads to the end and says so.
+#
+# The output is the chapter's answer, MVHLTPVEKSAVT — checkable letter for letter.
+# Edit a codon and watch the amino acid change (try the many-to-one code: GUU, GUC,
+# GUA and GUG all give V — the redundancy usually lives in the third base).
+
+rna mrna = AUG GUG CAC CUG ACU CCU GUG GAG AAG UCU GCC GUU ACU
+protein betaglobin = translate(mrna)   # M V H L T P V E K S A V T

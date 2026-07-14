@@ -1,0 +1,18 @@
+# kinesin motor domain — the real fold, declared (secondary structure)
+#
+# The head that walks. This is the N-terminal motor domain of human kinesin-1
+# (KIF5B), residues 1-325 — the part solved by X-ray crystallography in 1996 (PDB
+# 1BG2, Kull et al.), the piece that grips the microtubule and burns ATP. Sequence
+# is the first 325 residues of the same UniProt entry as kinesin.strang (verified
+# identical); the fold is that crystal structure's secondary structure, straight
+# from its HELIX and SHEET records: 11 helices and a central 8-stranded beta-sheet.
+#
+# This is DECLARED, honestly: the helix/sheet assignment is stated from a SOLVED
+# structure (not predicted from sequence). The view draws that claim as a cartoon —
+# helix ribbons, sheet arrows — laid out in SEQUENCE ORDER. It does not show how the
+# elements pack in 3-D (that is the fold itself, the thing you go to the structure
+# for). The ATP-binding P-loop (GQTSSGKT, ~res 85) sits in a loop between a strand
+# and a helix, right where the chemistry happens.
+
+protein motor = MADLAECNIKVMCRFRPLNESEVNRGDKYIAKFQGEDTVVIASKPYAFDRVFQSSTSQEQVYNDCAKKIVKDVLEGYNGTIFAYGQTSSGKTHTMEGKLHDPEGMGIIPRIVQDIFNYIYSMDENLEFHIKVSYFEIYLDKIRDLLDVSKTNLSVHEDKNRVPYVKGCTERFVCSPDEVMDTIDEGKSNRHVAVTNMNEHSSRSHSIFLINVKQENTQTEQKLSGKLYLVDLAGSEKVSKTGAEGAVLDEAKNINKSLSALGNVISALAEGSTYVPYRDSKMTRILQDSLGGNCRTTIVICCSPSSYNESETKSTLLFGQRAKTI
+structure fold = shape(motor, "CCCCCCCEEEEEEEECCCCHHHHHHCCCCCCEEECCCEEEECCEEEECCEEECCCCCHHHHHHHHCHHHHHHHHCCCCEEEEEECCCCCCHHHHHCCCCCCCCCCCHHHHHHHHHHHHHHHHCCCEEEEEEEEEEEEECCEEEECCCCCCCCCCEEECCCCCEEECCCCCEEECCHHHHHHHHHHHHHHHHCCCCCHHHHHHHCEEEEEEEEEEEECCCCCEEEEEEEEEECCCCCCCCCCCCCCCCCCCCCCCCHHHHHHHHHHHHHHCCCCCCCHHHCHHHHHHHHCCCCCCEEEEEEEECCCHHHHHHHHHHHHHHHHCCCC")

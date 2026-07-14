@@ -1,0 +1,784 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Strangschrift — define &amp; inspect (v0.1)</title>
+<meta name="description" content="Strangschrift — sequences as typed data: DNA, RNA, protein. The central dogma — complement, transcribe, translate — as functions you compose. The chemistry is known, not declared.">
+
+<meta property="og:title" content="Strangschrift — the central dogma as functions you compose">
+<meta property="og:description" content="Sequences as typed data: DNA, RNA, protein. Complement, transcribe, translate — the chemistry is known, not declared, and a diagram is a claim you can check.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://fndtn.io/languages/strangschrift/">
+<meta property="og:image" content="https://fndtn.io/thumbnail.png">
+<meta property="og:image:alt" content="Strangschrift — a runnable sequence language">
+<meta name="twitter:card" content="summary_large_image">
+
+<link rel="icon" type="image/png" href="/favicon.ico">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,600;1,9..144,500&family=IBM+Plex+Mono:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --paper:      #f7f2e6;
+    --paper-deep: #efe7d3;
+    --ink:        #22304a;
+    --ink-soft:   rgba(34, 48, 74, 0.55);
+    --ink-faint:  rgba(34, 48, 74, 0.18);
+    --vermilion:  #c8451f;
+    --teal:       #1f7a6d;
+    --water:      #3d7fa6;
+    --gold:       #b98a1d;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+
+  body {
+    background: var(--paper);
+    background-image:
+      repeating-linear-gradient(0deg,  transparent 0 23px, rgba(34,48,74,0.045) 23px 24px),
+      repeating-linear-gradient(90deg, transparent 0 23px, rgba(34,48,74,0.045) 23px 24px);
+    color: var(--ink);
+    font-family: 'IBM Plex Mono', monospace;
+    padding: 16px 18px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    overflow: hidden;
+  }
+
+  header {
+    display: flex; align-items: baseline; justify-content: space-between;
+    gap: 12px; border-bottom: 2px solid var(--ink); padding-bottom: 8px; flex: none;
+  }
+  h1 { font-family: 'Fraunces', serif; font-weight: 600; font-style: italic; font-size: 21px; }
+  h1 .fig {
+    font-family: 'IBM Plex Mono', monospace; font-style: normal; font-weight: 500;
+    font-size: 11px; letter-spacing: 0.18em; color: var(--vermilion);
+    text-transform: uppercase; margin-right: 10px; vertical-align: 2px;
+  }
+  header .sub { font-size: 12px; color: var(--ink-soft); }
+
+  .workspace {
+    flex: 1; display: grid;
+    grid-template-columns: minmax(320px, 7fr) minmax(360px, 9fr);
+    gap: 14px; min-height: 0;
+  }
+  .col { display: flex; flex-direction: column; gap: 8px; min-height: 0; min-width: 0; }
+
+  .panel-label {
+    font-size: 9px; letter-spacing: 0.2em; text-transform: uppercase; color: var(--ink-soft);
+    display: flex; justify-content: space-between; align-items: baseline; flex: none;
+  }
+  .panel-label .hint { letter-spacing: 0; text-transform: none; font-style: italic; font-family: 'Fraunces', serif; font-size: 12px; }
+
+  #editor {
+    flex: 1; min-height: 120px; width: 100%; resize: none;
+    background: #fbf8ef; border: 2px solid var(--ink); box-shadow: 3px 3px 0 rgba(34,48,74,0.18);
+    color: var(--ink); font-family: 'IBM Plex Mono', monospace; font-size: 13px;
+    line-height: 1.55; padding: 12px 14px; tab-size: 2;
+  }
+  #editor:focus { outline: none; border-color: var(--water); }
+
+  button, select {
+    font-family: 'IBM Plex Mono', monospace; font-size: 11px; font-weight: 500;
+    letter-spacing: 0.12em; text-transform: uppercase; padding: 8px 13px;
+    border: 2px solid var(--ink); background: var(--paper); color: var(--ink);
+    cursor: pointer; box-shadow: 3px 3px 0 var(--ink);
+    transition: transform 60ms ease, box-shadow 60ms ease; user-select: none;
+  }
+  button:hover, select:hover { background: var(--paper-deep); }
+  button:active { transform: translate(3px, 3px); box-shadow: 0 0 0 var(--ink); }
+  select { box-shadow: 2px 2px 0 var(--ink); -webkit-appearance: none; appearance: none; padding-right: 26px;
+           background-image: linear-gradient(45deg, transparent 50%, var(--ink) 50%), linear-gradient(135deg, var(--ink) 50%, transparent 50%);
+           background-position: calc(100% - 14px) 52%, calc(100% - 9px) 52%; background-size: 5px 5px, 5px 5px; background-repeat: no-repeat; }
+
+  .examples { display: flex; gap: 6px; align-items: center; }
+  .examples .tiny { font-size: 10px; padding: 6px 9px; box-shadow: 2px 2px 0 var(--ink); }
+
+  #report {
+    flex: none; max-height: 132px; overflow-y: auto;
+    background: #fbf8ef; border: 2px solid var(--ink); box-shadow: 3px 3px 0 rgba(34,48,74,0.18);
+    padding: 8px 11px; font-size: 11.5px; line-height: 1.5;
+  }
+  #report .row { display: flex; gap: 8px; align-items: baseline; }
+  #report .tag { flex: none; width: 50px; font-size: 9px; letter-spacing: 0.1em; text-transform: uppercase; padding-top: 1px; }
+  #report .ok   .tag { color: var(--teal); }
+  #report .warn .tag { color: var(--gold); }
+  #report .err  .tag { color: var(--vermilion); }
+  #report .err  { color: var(--vermilion); }
+  #report .ln { color: var(--ink-soft); }
+
+  .stage-wrap {
+    flex: 1; position: relative; border: 2px solid var(--ink); box-shadow: 3px 3px 0 rgba(34,48,74,0.18);
+    background-color: #fbf8ef;
+    background-image:
+      repeating-linear-gradient(0deg,  transparent 0 23px, rgba(34,48,74,0.05) 23px 24px),
+      repeating-linear-gradient(90deg, transparent 0 23px, rgba(34,48,74,0.05) 23px 24px);
+    min-height: 240px; overflow: hidden;
+  }
+  #stage { display: block; width: 100%; height: 100%; }
+
+  #info {
+    flex: none; background: #fbf8ef; border: 2px solid var(--ink); box-shadow: 3px 3px 0 rgba(34,48,74,0.18);
+    padding: 8px 11px; font-size: 11.5px; display: grid; grid-template-columns: 1fr 1fr;
+    gap: 4px 18px; max-height: 170px; overflow-y: auto;
+  }
+  #info .stat { display: flex; justify-content: space-between; gap: 10px; }
+  #info .stat .k { color: var(--ink-soft); }
+  #info .stat .v { font-weight: 500; letter-spacing: 0.08em; }
+  #info .clock { grid-column: 1 / -1; display: flex; justify-content: space-between; font-style: italic; font-family: 'Fraunces', serif; color: var(--ink-soft); border-bottom: 1px solid var(--ink-faint); padding-bottom: 4px; margin-bottom: 2px; }
+
+  #spec {
+    flex: 1; min-height: 120px; overflow-y: auto;
+    background: #fbf8ef; border: 2px solid var(--ink); box-shadow: 3px 3px 0 rgba(34,48,74,0.18);
+    padding: 13px 16px;
+  }
+  .spec-doc { font-size: 12px; line-height: 1.6; }
+  .spec-doc h2 { font-family: 'Fraunces', serif; font-style: italic; font-weight: 600; font-size: 16px; margin-bottom: 5px; }
+  .spec-doc h3 { font-size: 9px; letter-spacing: 0.2em; text-transform: uppercase; color: var(--vermilion); margin: 15px 0 6px; }
+  .spec-doc .lead { color: var(--ink-soft); margin-bottom: 2px; }
+  .spec-doc dl { display: grid; grid-template-columns: auto 1fr; gap: 3px 14px; }
+  .spec-doc dt { color: var(--water); font-weight: 500; white-space: nowrap; }
+  .spec-doc dd { color: var(--ink-soft); }
+  .spec-doc pre { background: var(--paper-deep); border-left: 2px solid var(--water); padding: 8px 11px; white-space: pre-wrap; font-size: 11.5px; }
+  .spec-doc ul { padding-left: 18px; color: var(--ink-soft); }
+  .spec-doc li { margin: 2px 0; }
+  .spec-doc code { background: var(--paper-deep); padding: 0 3px; }
+  .spec-doc b { color: var(--ink); font-weight: 500; }
+
+  .flash {
+    position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%) translateY(6px);
+    background: var(--ink); color: var(--paper); font-size: 10px; letter-spacing: 0.14em;
+    text-transform: uppercase; padding: 8px 15px; box-shadow: 3px 3px 0 rgba(34,48,74,0.3);
+    opacity: 0; transition: opacity .2s ease, transform .2s ease; pointer-events: none; z-index: 50;
+  }
+  .flash.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  @media (max-width: 820px) {
+    body { overflow: auto; }
+    .workspace { grid-template-columns: 1fr; }
+    .stage-wrap { min-height: 320px; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1><span class="fig">Strangschrift v0.1</span>define &amp; inspect</h1>
+  <div class="sub">a strand is just letters — start with one. the chemistry is known, not declared.</div>
+</header>
+
+<div class="workspace">
+  <!-- LEFT: source + report -->
+  <div class="col">
+    <div class="panel-label">
+      <span>Source</span>
+      <span class="examples">
+        <select class="tiny" id="exampleSel" title="walk the central dogma, then a real gene">
+          <option value="nucleotide">1 · a base</option>
+          <option value="aminoacids">· the 20 amino acids</option>
+          <option value="pairing">2 · two strands pair</option>
+          <option value="directionality">3 · direction &amp; antiparallel</option>
+          <option value="transcription">4 · transcribe · DNA→RNA</option>
+          <option value="translation">5 · translate · RNA→protein</option>
+          <option value="tf-binding">7 · locate · a TF finds its site</option>
+          <option value="splicing">8 · splice · exons kept, introns cut</option>
+          <option value="gene-anatomy">9 · anatomy · promoter, UTRs & address</option>
+          <option value="regulatory-circuit">10 · circuit · the wiring graph &amp; the latch</option>
+          <option value="chromatin">11 · chromatin · the door that shuts</option>
+          <option value="insulin-maturation">12 · mature · cut insulin from its precursor</option>
+          <option value="beta-globin">★ β-globin · the translation "Try It"</option>
+          <option value="insulin">★ insulin · a real gene</option>
+        </select>
+        <button class="tiny" id="openBtn">open…</button>
+        <button class="tiny" id="specBtn" title="language reference">spec</button>
+        <button class="tiny" id="shareBtn" title="copy a shareable link to this strand">share</button>
+        <input type="file" id="fileIn" accept=".strang,.txt,text/plain" hidden>
+      </span>
+    </div>
+    <textarea id="editor" spellcheck="false" autocomplete="off"></textarea>
+    <div id="spec" hidden>
+      <div class="spec-doc">
+        <h2>Strangschrift — language reference</h2>
+        <p class="lead">A strand is just letters. The chemistry is <b>known, not declared</b>:
+          you name a base or write a sequence, and the language fills in the facts and draws
+          them. Two registers — <b>computed</b> (the chemistry; exact, checkable against any
+          database) and <b>declared</b> (what the tool can't honestly derive — you state it,
+          it shows the claim).</p>
+
+        <h3>Declare data</h3>
+        <dl>
+          <dt>nucleotide A</dt><dd>name a canonical base — A C G T (DNA) or U (RNA)</dd>
+          <dt>dna x = ATGC</dt><dd>a strand spelled from A C G T</dd>
+          <dt>rna x = AUGC</dt><dd>a strand spelled from A C G U</dd>
+          <dt>protein x = MAF</dt><dd>a peptide in the 20 amino-acid codes</dd>
+        </dl>
+
+        <h3>Transform — functions over a strand</h3>
+        <dl>
+          <dt>complement(s)</dt><dd>per-base partner (A–T/U, G–C); nucleic, within-polymer</dd>
+          <dt>reverse(s)</dt><dd>flip the reading direction, 5′↔3′</dd>
+          <dt>reverse_complement(s)</dt><dd>the same partner written 5′→3′ — reverse ∘ complement</dd>
+          <dt>transcribe(s)</dt><dd>DNA → RNA, a per-base T→U</dd>
+          <dt>translate(s)</dt><dd>RNA → protein: scan to the first AUG, read codons to the stop</dd>
+        </dl>
+
+        <h3>Compose</h3>
+        <pre>dna gene  = GGCATGGCATTTGGGTGCTAACCC
+rna mrna  = transcribe(gene)
+protein p = translate(mrna)   # gene → transcribe → translate</pre>
+
+        <h3>Notes</h3>
+        <ul>
+          <li>Case-insensitive (FASTA convention); whitespace inside a sequence is ignored.</li>
+          <li><code>#</code> starts a comment to the end of the line.</li>
+          <li>Which strand is the template, and which reading frame, are <b>choices</b> — you
+            write them as composition, never as a hidden flag.</li>
+        </ul>
+      </div>
+    </div>
+    <div class="panel-label" id="valLabel"><span>Validator</span><span class="hint">parses as you type</span></div>
+    <div id="report"></div>
+  </div>
+
+  <!-- RIGHT: the picture + a read-out -->
+  <div class="col">
+    <div class="panel-label"><span>Bases</span><span class="hint">name them, read them side by side</span></div>
+    <div class="stage-wrap">
+      <canvas id="stage"></canvas>
+    </div>
+    <div id="info"></div>
+  </div>
+</div>
+
+<div class="flash" id="flash"></div>
+
+<!-- the pure language core: parser + canonical chemistry (shared with the tests) -->
+<script src="strangschrift.js"></script>
+<!-- the renderer + app shell (DOM layer); adds Strangschrift.createApp -->
+<script src="strangschrift-render.js"></script>
+<script>
+"use strict";
+(() => {
+const byId = id => document.getElementById(id);
+
+/* Example sources, inline — a convenience for THIS dev harness only.
+ * The on-disk .strang files are the canonical copies (and what the tests parse). */
+const EXAMPLES = {
+  nucleotide:
+`# nucleotide — the atom both DNA and RNA are spelled from (rung 1)
+#
+# A nucleotide is one letter of the genetic text. Strangschrift KNOWS the five
+# canonical bases and their chemistry, so you don't re-declare facts — you name
+# the base and the language fills in the rest (the COMPUTED register). What it
+# already knows about each:
+#   • purine (A,G) vs pyrimidine (C,T,U) — two fused rings vs one
+#   • which polymer it belongs to — A,C,G in both; T is DNA-only, U is RNA-only
+#
+# Define the five and read them side by side. The DNA/RNA split is already here,
+# in T vs U — the first decision the molecule forces. Change a line, watch it
+# update; type \`nucleotide X\` to see the validator reject a base that isn't one.
+
+nucleotide A
+nucleotide C
+nucleotide G
+nucleotide T
+nucleotide U
+`,
+
+  aminoacids:
+`# the amino acids — the 20-letter alphabet proteins are written in
+#
+# Every amino acid has the SAME backbone (the N–Cα–C skeleton that links into the
+# chain) and ONE variable part: the side chain, the R-group, off the Cα. Each card
+# draws that shared backbone identically — backbone, backbone, backbone — and colours
+# only the R-group by the side chain's chemistry: hydrophobic (gold, hides from water),
+# polar (teal, likes water), acidic (red, negative), basic (blue, positive). That
+# colour pattern down a chain is what folds a protein. Here are all 20, by class.
+
+# hydrophobic
+amino A
+amino G
+amino I
+amino L
+amino M
+amino F
+amino P
+amino W
+amino V
+
+# polar
+amino S
+amino T
+amino N
+amino Q
+amino C
+amino Y
+
+# acidic
+amino D
+amino E
+
+# basic
+amino R
+amino H
+amino K
+`,
+
+  pairing:
+`# pairing — a strand, and the function that gives its partner (rung 2)
+#
+# Rung 1 was one base. But DNA, RNA, and proteins are all just STRANDS — arrays
+# of things — so here we introduce the strand, and the first FUNCTION over it.
+#
+# A strand is typed by its polymer: a \`dna\` strand is spelled from A C G T, an
+# \`rna\` strand from A C G U. That typing is rung 1's chemistry doing real work —
+# put a U in a dna strand and the validator stops you (try it).
+#
+# \`complement\` is the key idea: a function on ONE base (A->T, G->C) that, LIFTED
+# over the array, gives the whole complementary strand. One function, two scales —
+# the same map a base and a strand both pass through. The picture pairs them up,
+# with 2 rungs for A-T and 3 for G-C (the real hydrogen-bond counts — which is
+# why G-C-rich strands hold tighter).
+
+dna coding  = ATGCAGTCC
+dna partner = complement(coding)
+
+# an RNA strand pairs the same way, but A finds U instead of T:
+rna message = AUGCAGUCC
+rna mirror  = complement(message)
+`,
+
+  directionality:
+`# directionality — strands run 5'->3', and the real partner is antiparallel (rung 3)
+#
+# A strand isn't just a sequence; it has a DIRECTION. Its two ends are chemically
+# different (5' and 3'), synthesis only ever runs 5'->3', and by convention we
+# WRITE a strand 5'->3', left to right.
+#
+# This is why the double helix is ANTIPARALLEL: the partner that pairs with a
+# 5'->3' strand runs 3'->5' beneath it. So rung 2's \`complement\` — the per-base
+# partner in the same left-to-right order — is actually the partner written
+# 3'->5'. Watch its 5' label land on the RIGHT.
+#
+# \`reverse_complement\` flips it back into standard 5'->3' reading: the SAME
+# partner molecule, written from its own 5' end. So \`complement\` and
+# \`reverse_complement\` describe one strand read from opposite ends.
+#
+# And it composes: reverse_complement = complement, then reverse. \`check\` below
+# is built from the pieces and comes out identical to \`rc\`.
+
+dna coding = ATGCAGTCC
+
+dna comp = complement(coding)            # the partner, antiparallel — drawn 3'->5'
+dna rc   = reverse_complement(coding)    # the SAME partner, written 5'->3'
+
+dna check = reverse(comp)                # complement then reverse == rc
+`,
+
+  transcription:
+`# transcription — the same letters, a new alphabet: DNA -> RNA (rung 4)
+#
+# This is the first function that CHANGES the polymer. \`transcribe\` is kept the
+# smallest honest thing: a per-base map, T -> U, and nothing else. It does NOT
+# decide which strand you meant — it transcribes whatever DNA you hand it.
+#
+# That is a deliberate choice about COMPOSABILITY: the biology of "which strand
+# makes the mRNA" is not hidden inside transcribe, it is written out in what you
+# compose. mRNA equals the CODING strand with U for T — so transcribe the coding
+# strand, and you have the messenger.
+
+dna coding = ATGCAGTCC
+rna mrna   = transcribe(coding)        # mRNA: the coding strand, U for T
+
+# Handed the TEMPLATE strand instead? Don't reach for a flag — flip it back with
+# the functions you already have, then transcribe. Same mRNA, recovered by
+# composing (mrna2 comes out identical to mrna):
+dna template          = reverse_complement(coding)      # (pretend this is what you were given)
+dna recovered_coding  = reverse_complement(template)
+rna mrna2             = transcribe(recovered_coding)
+`,
+
+  translation:
+`# translation — codons become a protein: RNA -> amino acids (rung 5)
+#
+# Here the clean per-base map finally BREAKS. Translation is 3 -> 1: the ribosome
+# reads the mRNA in CODONS (triplets), and each codon looks up one amino acid in
+# the genetic code. That table is internal — a fact, like base chemistry, not a
+# knob you turn.
+#
+# \`translate\` does the whole biological job on whatever mRNA you hand it: it scans
+# 5'->3' for the first START codon (AUG = Met), then reads codon by codon until a
+# STOP (UAA, UAG, UGA), which ends the chain and codes no amino acid. Everything
+# before the AUG and after the stop is untranslated — so it finds the open reading
+# frame for you, no separate call.
+#
+# Amino acids are a NEW alphabet — 20 letters — and they do NOT pair, so there is
+# no complement here. They're coloured by side-chain chemistry (hydrophobic /
+# polar / acidic / basic), the first hint of what will later make a protein FOLD.
+#
+# The whole central dogma, as composition: gene -> transcribe -> translate.
+
+dna gene  = GGCATGGCATTTGGGTGCTAACCC   # GGC is 5' UTR; TAA is the stop; CCC is 3' UTR
+rna mrna  = transcribe(gene)
+protein p = translate(mrna)            # scans to AUG, reads to the stop -> M A F G C
+`,
+
+  "tf-binding":
+`# recognition — how a transcription factor finds its site (rung 7)
+#
+# The central dogma (rungs 1–5) read a gene straight through. But a cell doesn't
+# read every gene — it reads the RIGHT ones, and that decision is REGULATION.
+# The atom of regulation is a transcription factor (TF) finding where to dock.
+#
+# A TF finds its gene by SHAPE. Its DNA-binding domain grips a short sequence,
+# and it docks at EVERY place that sequence occurs — like grep'ing the whole
+# genome for a pattern. No index, no address: just a lock hunting for its key.
+#
+# Two registers, held apart (the house rule):
+#   • WHICH sequence a factor grips is DECLARED — a lock-and-key shape match, not
+#     something the language can derive. So you STATE it: factor … recognizes … .
+#   • WHERE that sequence occurs is COMPUTED — locate greps the strand and finds
+#     every hit, honestly. State the key; the tool finds the locks.
+#
+# Binding sites are DEGENERATE: the protein tolerates variation, so a consensus
+# needs more than four letters. That's what the IUPAC codes are for — here W is
+# "A or T". The TATA box matches TATAAAA, TATATAT and TATAAAT, all one pattern.
+
+motif tata  = TATAWAW        # the TATA box (W = A or T)
+motif gcbox = GGGCGG         # the GC box
+
+factor tbp recognizes tata   # DECLARED: TBP grips the TATA box
+factor sp1 recognizes gcbox  # DECLARED: SP1 grips the GC box
+
+# a core-promoter stretch: two GC boxes upstream, then the TATA boxes near the start
+dna promoter = GGGCGGAGCGCGGGGCGGATCCGGCTATAAAAGCACGTGCTATATATGCGCAATTATAAATGGGCGGCC
+
+# grep the same promoter for each factor's key — one pattern, several hits:
+sites gcboxes   = locate(sp1, promoter)   # SP1 docks at 1, 13, 62
+sites tataboxes = locate(tbp, promoter)   # TBP docks at 26, 41, 55
+
+# Note what this does NOT claim. locate says WHERE a factor CAN dock, not when
+# it's occupied, and never that the gene fires — occupancy is dynamic and firing
+# an AND-gate of two factors is a threshold. Those are the cell-level tools' job.
+# Strangschrift owns the strand: the key, and where it fits.
+`,
+
+  splicing:
+`# splicing — a gene is read in pieces: exons kept, introns thrown out (rung 8)
+#
+# The dogma so far read a gene straight through. Real eukaryotic genes aren't
+# continuous: the coding stretches (EXONS) are interrupted by INTRONS that the
+# cell cuts out of the transcript before it's translated. The message that
+# reaches the ribosome is edited — exon, exon, exon, spliced together.
+#
+# Two registers, the house rule again:
+#   • WHERE the introns are is DECLARED. Real splice boundaries can't be honestly
+#     derived from the letters (GT…AG occurs by chance everywhere; the spliceosome
+#     reads far more than the sequence). So you STATE the anatomy — anatomy … : .
+#   • The cut, GIVEN those boundaries, is COMPUTED: splice removes the introns
+#     and joins what's left, exactly.
+#
+# The one honest signal you CAN see: an intron begins GU and ends AG (here the
+# intron is positions 7–17, GUAAGU…CAG in the transcript).
+
+dna gene = ATGGCAGTAAGTTTCAGTTTGGGTGCTAA
+anatomy gene : exon(1..6), intron(7..17), exon(18..29)   # 1-based; the middle is cut
+
+rna pre  = transcribe(gene)     # the pre-mRNA — the intron is still in
+rna mrna = splice(pre)          # the mature mRNA — introns gone, exons joined
+
+# the anatomy flows through transcription, so splice knows where to cut:
+protein spliced = translate(mrna)     # M A F G C — reads to a proper stop
+
+# and why it matters: translate the UNSPLICED transcript and the intron frameshifts
+# the reading — a garbled protein that never even reaches a stop codon.
+protein unspliced = translate(pre)    # M A V S F S L G A … (a warning, and wrong)
+`,
+
+  "gene-anatomy":
+`# gene anatomy — the whole gene, and where a factor lands in it (rung 9)
+#
+# Rung 8 split a transcript into exons and introns. But a real gene has more
+# parts, and each has a job:
+#   • promoter — the upstream stretch where transcription factors dock. It is NOT
+#     transcribed: it sits before the start, a landing pad, not part of the message.
+#   • utr — untranslated region. Transcribed and kept, but not read into protein
+#     (the 5′UTR before the start codon, the 3′UTR after the stop).
+#   • exon / intron — as before: kept vs spliced out.
+# A base is exactly one of these; anything you don't name defaults to exon.
+#
+# The payoff of this rung is the JOIN. Rung 7 found WHERE a factor docks; rung 8/9
+# says WHAT PART of the gene that is. Locate a factor here and its site reads with
+# an ADDRESS — "in the promoter" — which is exactly where regulation happens.
+
+motif tata = TATAWAW           # the TATA box (W = A or T)
+factor tbp recognizes tata     # DECLARED: TBP grips the TATA box
+
+# one genomic gene, annotated end to end:
+dna gene = GCGCTATAAAAGGCCTCACCATGGCAGTAAGTTTCAGTTTGGGTGCTAACACAC
+anatomy gene : promoter(1..14), utr(15..20), exon(21..26), intron(27..37), exon(38..49), utr(50..54)
+
+# the TATA box is located AND addressed — it lands in the promoter, as it should:
+sites boxes = locate(tbp, gene)
+
+# and the whole pipeline, from genome to protein. splice yields the mature message:
+# the promoter (upstream, never transcribed) and the intron (spliced) are both gone;
+# the UTRs stay. translate then scans PAST the 5′UTR to the start codon and reads the
+# coding sequence to the stop — the UTRs are kept but never read.
+rna mrna = splice(transcribe(gene))    # promoter + intron removed; UTRs kept
+protein p = translate(mrna)            # M A F G C — the CDS only
+`,
+
+  "regulatory-circuit":
+`# the regulatory wiring graph — a gene's product regulates genes (rung 10)
+#
+# This is the payoff of the whole climb. Everything so far has been about ONE
+# strand. But a transcription factor is itself a protein made by a gene — so the
+# output of one gene becomes an operator on the next. Wire those together and you
+# get a regulatory network, and Strangschrift can draw it from what you've already
+# declared: no simulation, just the topology of who can regulate whom.
+#
+# The graph is COMPUTED from three honest facts:
+#   • a factor recognizes a motif                      (DECLARED — the lock & key)
+#   • a factor is made by a gene — … from <gene>       (DECLARED — the produces edge)
+#   • that motif occurs in a gene's promoter           (COMPUTED — the grep)
+# Put together: gene A's product binds gene B's promoter  =>  A regulates B.
+#
+# The star is the SELF-LOOP. A factor whose site sits in its OWN gene's promoter
+# regulates itself — autoregulation, the latch. A few molecules read the gene,
+# which makes more, which keeps the site occupied, which makes still more: the
+# harbor fills itself, and stays full on its own no matter what first triggered it.
+
+motif trig  = CACGTG           # the external trigger's binding site
+motif swbox = TGACGT           # the switch factor's own binding site
+
+# an external signal — a factor with no source gene, so it's an INPUT to the graph:
+factor signal recognizes trig
+
+# the switch gene: its promoter carries BOTH sites; it produces the factor swf:
+dna switch = GGCACGTGAATGACGTCCGGATGGCATTTGGGTGCTAA
+anatomy switch : promoter(1..18), exon(19..38)
+factor swf recognizes swbox from switch     # made by switch, grips swbox -> the loop
+
+# a downstream target gene: its promoter carries the switch factor's site:
+dna target = CCTGACGTAAGCGGCATGAAATTTTGCTAA
+anatomy target : promoter(1..12), exon(13..29)
+
+# wire it up. The graph comes out: signal -> switch (input), switch -> switch
+# (the self-loop latch), switch -> target (the downstream gene it drives):
+circuit net = wire(switch, target)
+`,
+
+  chromatin:
+`# chromatin — the door that shuts regardless of the signal (rung 11)
+#
+# This is the last rung, and the one that makes development possible. Access to
+# DNA is PHYSICAL: wound tight around histones, a stretch of genes becomes
+# unreadable — the sequence is still there, the factor's key still fits, but the
+# lock is behind a shut door. Which stretches are open is not in the genome; it's
+# run-time history. Two cells with identical DNA diverge because different doors
+# are open. That's why you can't skip ahead: what a cell can express depends on
+# what it has already done.
+#
+# It's the SAME circuit as rung 10 — an external signal triggers a switch gene
+# that latches itself on and drives a target. But here we close the switch's
+# promoter. locate still finds the sites inside (the pattern didn't change), yet
+# nothing can dock: the input edge and the self-loop latch both go BLOCKED. The
+# switch cannot turn on, no matter what signal arrives.
+
+motif trig  = CACGTG
+motif swbox = TGACGT
+
+factor signal recognizes trig
+
+dna switch = GGCACGTGAATGACGTCCGGATGGCATTTGGGTGCTAA
+anatomy switch : promoter(1..18), exon(19..38)
+factor swf recognizes swbox from switch
+
+dna target = CCTGACGTAAGCGGCATGAAATTTTGCTAA
+anatomy target : promoter(1..12), exon(13..29)
+
+# the door: wind the switch's promoter shut. Same sequence, but now unreachable.
+chromatin switch : closed(1..18)
+
+# the graph now shows signal -> switch and the switch's self-loop BLOCKED (dashed,
+# struck): the latch can't form, so the switch stays off. History, not signal, decided.
+circuit net = wire(switch, target)
+`,
+
+  "insulin-maturation":
+`# insulin maturation — cutting the working hormone out of its precursor (rung 12)
+#
+# The peptide off the ribosome usually isn't the finished protein. It's a precursor,
+# and the working molecule gets cut out of it — often in the Golgi. Insulin is the
+# classic case, and it picks up where the insulin example left off (that one ends at
+# preproinsulin, the 110-amino-acid precursor).
+#
+# A precursor has parts, declared like a gene's anatomy but with a protein vocabulary:
+#   • signal — an N-terminal tag that targets the peptide, then is cut off.
+#   • chain — a mature chain that IS kept. Insulin has two: the B chain and the A chain.
+#   • propeptide — a connecting piece cut out. Here it's the C-peptide.
+#
+# mature cuts at the declared boundaries and keeps only the chains — the SAME move as
+# splicing, with one twist: the kept pieces are SEPARATE chains, not joined. Mature
+# insulin is the B chain and the A chain, held together by disulfide bonds (a declared
+# structure, a later rung). The dibasic residues flanking each cut (R-R, K-R) are the
+# signal the cutting enzymes read — like GT..AG for introns.
+
+protein preproinsulin = MALWMRLLPLLALLALWGPDPAAAFVNQHLCGSHLVEALYLVCGERGFFYTPKTRREAEDLQVGQVELGGGPGAGSLQPLALEGSLQKRGIVEQCCTSICSLYQLENYCN
+
+# the parts (1-based; positions 55-56 = RR and 88-89 = KR are the cut signals, trimmed):
+anatomy preproinsulin : signal(1..24), chain(25..54, B), propeptide(57..87, C-peptide), chain(90..110, A)
+
+# cut it. What's left is insulin: the B chain and the A chain.
+product insulin = mature(preproinsulin)
+`,
+
+  "beta-globin":
+`# beta-globin — the chapter's "Try It", made runnable (translate, rung 5)
+#
+# This chapter asks you to write a function that takes an mRNA and returns the
+# protein. That function is translate. Here is the real input the chapter uses —
+# the first 39 bases of human beta-globin mRNA (the protein that carries oxygen in
+# your blood) — written in codons so the triplets line up.
+#
+# translate does the whole job: scan 5'->3' for the first START (AUG = Met), then read
+# codon by codon, each looked up in the genetic code — which the language KNOWS (it's a
+# fact, the same table printed in this chapter, not something you re-declare) — until a
+# STOP. These 39 bases are only the start of the gene, so there's no stop codon in the
+# slice; translate reads to the end and says so.
+#
+# The output is the chapter's answer, MVHLTPVEKSAVT — checkable letter for letter.
+# Edit a codon and watch the amino acid change (try the many-to-one code: GUU, GUC,
+# GUA and GUG all give V — the redundancy usually lives in the third base).
+
+rna mrna = AUG GUG CAC CUG ACU CCU GUG GAG AAG UCU GCC GUU ACU
+protein betaglobin = translate(mrna)   # M V H L T P V E K S A V T
+`,
+
+  insulin:
+`# insulin — a real gene, end to end (the central dogma, for real)
+#
+# Everything before this was on toy strands. 
+# Here is the ACTUAL human insulin gene (INS), its coding sequence straight from the
+# reference genome — all 333 letters. Transcribe it, translate it, and out comes
+# preproinsulin: the 110-amino-acid precursor your pancreas makes and then snips
+# into the insulin that controls your blood sugar.
+#
+# Nothing here is hand-drawn or asserted. translate() runs the real genetic code
+# on the real sequence, and the result matches the protein database (NCBI
+# NP_000198) letter for letter. The diagram IS the computation — you can check it.
+#
+# The strands are long, so the view shows the first rows and counts the rest.
+
+
+dna ins = ATGGCCCTGTGGATGCGCCTCCTGCCCCTGCTGGCGCTGCTGGCCCTCTGGGGACCTGACCCAGCCGCAGCCTTTGTGAACCAACACCTGTGCGGCTCACACCTGGTGGAAGCTCTCTACCTAGTGTGCGGGGAACGAGGCTTCTTCTACACACCCAAGACCCGCCGGGAGGCAGAGGACCTGCAGGTGGGGCAGGTGGAGCTGGGCGGGGGCCCTGGTGCAGGCAGCCTGCAGCCCTTGGCCCTGGAGGGGTCCCTGCAGAAGCGTGGCATTGTGGAACAATGCTGTACCAGCATCTGCTCCCTCTACCAGCTGGAGAACTACTGCAACTAG
+
+rna mrna = transcribe(ins)               # DNA -> RNA, a per-base T -> U
+
+protein preproinsulin = translate(mrna)  # scan to the first AUG, read codons to the stop
+`
+};
+
+/* ── permalink: the strand travels in the URL hash (#s=<url-safe base64>) ──
+ * Source is the editor's live text; nothing else is captured, so a link is just
+ * the model. The hash only changes on an explicit "share" (no per-keystroke
+ * history noise); on load, a hash overrides the default example. */
+const encodeSource = str =>
+  btoa(unescape(encodeURIComponent(str))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+const decodeSource = s =>
+  decodeURIComponent(escape(atob(s.replace(/-/g, "+").replace(/_/g, "/"))));
+function sourceFromHash() {
+  const m = location.hash.match(/[#&]s=([^&]+)/);
+  if (!m) return null;
+  try { return decodeSource(m[1]); } catch (_) { return null; }
+}
+function clearHash() {
+  if (location.hash) history.replaceState(null, "", location.pathname + location.search);
+}
+
+/* ── short permalink: a named example travels in ?ex=<name> ──
+ * For the canonical examples there's no need to ship the whole strand in the
+ * hash — the name is enough. ?ex wins only when there's no #s= source. */
+function exFromQuery() {
+  const ex = new URLSearchParams(location.search).get("ex");
+  return ex && EXAMPLES[ex] ? ex : null;
+}
+function matchingExample(src) {
+  return Object.keys(EXAMPLES).find(k => EXAMPLES[k] === src) || null;
+}
+function setExQuery(name) {
+  const p = new URLSearchParams(location.search);
+  if (name) p.set("ex", name); else p.delete("ex");
+  const qs = p.toString();
+  history.replaceState(null, "", location.pathname + (qs ? "?" + qs : "") + location.hash);
+}
+
+let flashTimer;
+function flash(msg) {
+  const f = byId("flash");
+  f.textContent = msg; f.classList.add("show");
+  clearTimeout(flashTimer);
+  flashTimer = setTimeout(() => f.classList.remove("show"), 1600);
+}
+
+const initEx = exFromQuery();
+const initSource = sourceFromHash() || (initEx && EXAMPLES[initEx]) || EXAMPLES.nucleotide;
+
+const app = Strangschrift.createApp({
+  canvas: byId("stage"), editor: byId("editor"),
+  report: byId("report"), info: byId("info"),
+  source: initSource,
+});
+
+/* keep the dropdown showing whatever example is actually loaded */
+function syncExampleSel() {
+  const sel = byId("exampleSel");
+  const match = matchingExample(byId("editor").value);
+  if (match) sel.value = match;
+}
+if (initEx) byId("exampleSel").value = initEx;
+else syncExampleSel();
+
+byId("exampleSel").addEventListener("change", e => {
+  clearHash(); setExQuery(e.target.value); app.load(EXAMPLES[e.target.value]);
+});
+byId("openBtn").addEventListener("click", () => byId("fileIn").click());
+byId("fileIn").addEventListener("change", e => {
+  const f = e.target.files && e.target.files[0]; if (!f) return;
+  const rd = new FileReader(); rd.onload = () => { clearHash(); setExQuery(null); app.load(rd.result); }; rd.readAsText(f);
+});
+
+byId("shareBtn").addEventListener("click", async () => {
+  const src = byId("editor").value;
+  const ex = matchingExample(src);
+  if (ex) {
+    /* an unmodified example — share the short, readable ?ex= link */
+    clearHash(); setExQuery(ex);
+  } else {
+    /* edited source — the whole strand travels in the hash */
+    setExQuery(null);
+    history.replaceState(null, "", location.pathname + location.search + "#s=" + encodeSource(src));
+  }
+  const url = location.href;
+  try { await navigator.clipboard.writeText(url); flash(ex ? "link copied · " + ex : "link copied"); }
+  catch (_) { flash("link is in the address bar"); }
+});
+
+/* ── spec: flip the editor panel in place to the language reference ── */
+let specOpen = false;
+byId("specBtn").addEventListener("click", () => {
+  specOpen = !specOpen;
+  byId("editor").hidden = specOpen;
+  byId("spec").hidden = !specOpen;
+  byId("valLabel").hidden = specOpen;
+  byId("report").hidden = specOpen;
+  byId("specBtn").textContent = specOpen ? "edit" : "spec";
+});
+})();
+</script>
+</body>
+</html>

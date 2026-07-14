@@ -1,0 +1,21 @@
+# pairing — a strand, and the function that gives its partner (rung 2)
+#
+# Rung 1 was one base. But DNA, RNA, and proteins are all just STRANDS — arrays
+# of things — so here we introduce the strand, and the first FUNCTION over it.
+#
+# A strand is typed by its polymer: a `dna` strand is spelled from A C G T, an
+# `rna` strand from A C G U. That typing is rung 1's chemistry doing real work —
+# put a U in a dna strand and the validator stops you (try it).
+#
+# `complement` is the key idea: a function on ONE base (A->T, G->C) that, LIFTED
+# over the array, gives the whole complementary strand. One function, two scales —
+# the same map a base and a strand both pass through. The picture pairs them up,
+# with 2 rungs for A-T and 3 for G-C (the real hydrogen-bond counts — which is
+# why G-C-rich strands hold tighter).
+
+dna coding  = ATGCAGTCC
+dna partner = complement(coding)
+
+# an RNA strand pairs the same way, but A finds U instead of T:
+rna message = AUGCAGUCC
+rna mirror  = complement(message)

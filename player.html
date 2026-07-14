@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Strangschrift player</title>
+<!--
+  Strangschrift embeddable player. Made to live in an <iframe>. It mounts the SAME
+  renderer as index.html (strangschrift-render.js) with trimmed chrome, and it
+  loads its model from a URL it FETCHES — never an inlined source — so a .strang
+  asset can be updated standalone without redeploying this page. No clock here:
+  the sub-cell level is static (the "play" is editing the source), so there are no
+  run/step/speed controls.
+
+    player.html?model=<relative-url-to-.strang>[&editor=0][&info=0]
+
+  e.g.  <iframe src="diagrams/Strangschrift/player.html?model=pairing.strang"></iframe>
+        <iframe src="diagrams/Strangschrift/player.html?model=nucleotide.strang&editor=0"></iframe>
+-->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,600;1,9..144,500&family=IBM+Plex+Mono:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --paper:#f7f2e6; --paper-deep:#efe7d3; --ink:#22304a; --ink-soft:rgba(34,48,74,0.55);
+    --ink-faint:rgba(34,48,74,0.18); --vermilion:#c8451f; --teal:#1f7a6d; --water:#3d7fa6; --gold:#b98a1d;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body {
+    background: var(--paper);
+    background-image:
+      repeating-linear-gradient(0deg,  transparent 0 23px, rgba(34,48,74,0.045) 23px 24px),
+      repeating-linear-gradient(90deg, transparent 0 23px, rgba(34,48,74,0.045) 23px 24px);
+    color: var(--ink);
+    font-family: 'IBM Plex Mono', monospace;
+    padding: 12px;
+    display: flex; flex-direction: column;
+    overflow: hidden;
+  }
+
+  /* two-pane: canvas (dominant) + editor; either can be hidden via URL */
+  .workspace { flex: 1; display: grid; grid-template-columns: 7fr 9fr; gap: 12px; min-height: 0; }  /* code left, canvas right */
+  .workspace.no-editor { grid-template-columns: 1fr; }
+  .workspace.no-editor .col-src { display: none; }
+  .workspace.no-info #info { display: none; }
+  .col { display: flex; flex-direction: column; gap: 7px; min-height: 0; min-width: 0; }
+
+  .stage-wrap {
+    flex: 1; position: relative; border: 2px solid var(--ink);
+    box-shadow: 3px 3px 0 rgba(34,48,74,0.18); background-color: #fbf8ef;
+    background-image:
+      repeating-linear-gradient(0deg,  transparent 0 23px, rgba(34,48,74,0.05) 23px 24px),
+      repeating-linear-gradient(90deg, transparent 0 23px, rgba(34,48,74,0.05) 23px 24px);
+    min-height: 200px; overflow: hidden;
+  }
+  #stage { display: block; width: 100%; height: 100%; }
+
+  #info {
+    flex: none; background: #fbf8ef; border: 2px solid var(--ink); box-shadow: 3px 3px 0 rgba(34,48,74,0.18);
+    padding: 7px 10px; font-size: 11px; display: grid; grid-template-columns: 1fr 1fr;
+    gap: 4px 16px; max-height: 140px; overflow-y: auto;
+  }
+  #info:empty { display: none; }
+  #info .stat { display: flex; justify-content: space-between; gap: 10px; }
+  #info .stat .k { color: var(--ink-soft); }
+  #info .stat .v { font-weight: 500; letter-spacing: 0.08em; }
+  #info .clock { grid-column: 1 / -1; display: flex; justify-content: space-between; font-style: italic; font-family: 'Fraunces', serif; color: var(--ink-soft); border-bottom: 1px solid var(--ink-faint); padding-bottom: 4px; margin-bottom: 2px; }
+
+  .panel-label { font-size: 9px; letter-spacing: 0.2em; text-transform: uppercase; color: var(--ink-soft); flex: none; }
+  #editor {
+    flex: 1; min-height: 220px; width: 100%; resize: none; background: #fbf8ef;
+    border: 2px solid var(--ink); box-shadow: 3px 3px 0 rgba(34,48,74,0.18); color: var(--ink);
+    font-family: 'IBM Plex Mono', monospace; font-size: 12.5px; line-height: 1.5; padding: 10px 12px; tab-size: 2;
+  }
+  #editor:focus { outline: none; border-color: var(--water); }
+  #report {
+    flex: none; max-height: 96px; overflow-y: auto; background: #fbf8ef; border: 2px solid var(--ink);
+    box-shadow: 3px 3px 0 rgba(34,48,74,0.18); padding: 7px 10px; font-size: 11px; line-height: 1.45;
+  }
+  #report:empty { display: none; }
+  #report .row { display: flex; gap: 8px; align-items: baseline; }
+  #report .tag { flex: none; width: 40px; font-size: 9px; letter-spacing: 0.1em; text-transform: uppercase; }
+  #report .ok .tag { color: var(--teal); }
+  #report .warn .tag { color: var(--gold); }
+  #report .err .tag, #report .err { color: var(--vermilion); }
+  #report .ln { color: var(--ink-soft); }
+
+  /* Keep the two-column layout down to ~640px — it fits a short, fixed-height
+     book embed (≈750px wide, 580 tall) cleanly. Only genuinely narrow (phone)
+     widths stack. */
+  @media (max-width: 640px) {
+    body { overflow: auto; }
+    /* Stack as a FLEX column, not a 1-col grid: in a short, fixed-height embed
+       (scrolling="no") a grid splits the height into equal rows, and the stage
+       column's content (stage + info) overflows its row and collides with the
+       source label below. Flex lays items out sequentially — they never overlap. */
+    .workspace { display: flex; flex-direction: column; }
+    .stage-wrap { min-height: 240px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="workspace" id="workspace">
+  <div class="col col-src">
+    <div class="panel-label">source — edit and it re-draws</div>
+    <textarea id="editor" spellcheck="false" autocomplete="off"></textarea>
+    <div id="report"></div>
+  </div>
+  <div class="col col-stage">
+    <div class="stage-wrap"><canvas id="stage"></canvas></div>
+    <div id="info"></div>
+  </div>
+</div>
+
+<!-- the pure language core + the renderer/app shell (same as index.html) -->
+<script src="strangschrift.js"></script>
+<script src="strangschrift-render.js"></script>
+<script>
+"use strict";
+(() => {
+const byId = id => document.getElementById(id);
+const q = new URLSearchParams(location.search);
+const workspace = byId("workspace");
+
+if (q.get("editor") === "0") workspace.classList.add("no-editor");
+if (q.get("info") === "0") workspace.classList.add("no-info");
+
+const app = Strangschrift.createApp({
+  canvas: byId("stage"), editor: byId("editor"),
+  report: byId("report"), info: byId("info"),
+});
+
+// bare filenames resolve to the examples/ folder; explicit paths pass through
+const modelPath = f => f && !f.includes("/") ? "examples/" + f : f;
+const modelUrl = q.get("model");
+if (!modelUrl) {
+  app.load("# no model given.\n# usage: player.html?model=<file.strang>");
+} else {
+  fetch(modelPath(modelUrl))
+    .then(r => { if (!r.ok) throw new Error("HTTP " + r.status); return r.text(); })
+    .then(text => app.load(text))
+    .catch(err => {
+      workspace.classList.remove("no-editor");   // surface the problem
+      app.load("# could not load model: " + modelUrl + "\n# " + err.message);
+    });
+}
+})();
+</script>
+</body>
+</html>

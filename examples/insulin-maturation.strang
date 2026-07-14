@@ -1,0 +1,28 @@
+# insulin maturation — cutting the working hormone out of its precursor (rung 12)
+#
+# The peptide off the ribosome usually isn't the finished protein. It's a precursor,
+# and the working molecule gets cut out of it — often in the Golgi. Insulin is the
+# classic case, and it picks up exactly where the `insulin` example left off (that one
+# ends at preproinsulin, the 110-amino-acid precursor).
+#
+# A precursor has parts, declared like a gene's anatomy but with a protein vocabulary:
+#   • signal — an N-terminal tag that targets the peptide to the secretory pathway,
+#     then is cut off. Not part of the final protein.
+#   • chain — a mature chain that IS kept. Insulin has two: the B chain and the A chain.
+#   • propeptide — a connecting piece cut out. Here it's the C-peptide.
+#
+# `mature` cuts at the declared boundaries and keeps only the chains — the SAME move
+# as splicing (declared boundaries, computed cut), with one twist that matters: the
+# kept pieces are SEPARATE chains, not joined. Mature insulin is the B chain and the
+# A chain, two molecules held together by disulfide bonds (a declared structure — a
+# later rung). The dibasic residues flanking the cut (the R-R and K-R you can see in
+# the precursor) are the signal the cutting enzymes read — like GT..AG for introns.
+
+protein preproinsulin = MALWMRLLPLLALLALWGPDPAAAFVNQHLCGSHLVEALYLVCGERGFFYTPKTRREAEDLQVGQVELGGGPGAGSLQPLALEGSLQKRGIVEQCCTSICSLYQLENYCN
+
+# the parts (1-based; positions 55-56 = RR and 88-89 = KR are the cut signals, trimmed):
+anatomy preproinsulin : signal(1..24), chain(25..54, B), propeptide(57..87, C-peptide), chain(90..110, A)
+
+# cut it. What's left is insulin: the B chain and the A chain. The signal peptide and
+# the C-peptide are gone.
+product insulin = mature(preproinsulin)

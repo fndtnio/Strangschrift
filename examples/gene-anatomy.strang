@@ -1,0 +1,31 @@
+# gene anatomy — the whole gene, and where a factor lands in it (rung 9)
+#
+# Rung 8 split a transcript into exons and introns. But a real gene has more
+# parts, and each has a job:
+#   • promoter — the upstream stretch where transcription factors dock. It is NOT
+#     transcribed: it sits before the start, a landing pad, not part of the message.
+#   • utr — untranslated region. Transcribed and kept, but not read into protein
+#     (the 5′UTR before the start codon, the 3′UTR after the stop).
+#   • exon / intron — as before: kept vs spliced out.
+# A base is exactly one of these; anything you don't name defaults to exon.
+#
+# The payoff of this rung is the JOIN. Rung 7 found WHERE a factor docks; rung 8/9
+# says WHAT PART of the gene that is. Locate a factor here and its site reads with
+# an ADDRESS — "in the promoter" — which is exactly where regulation happens.
+
+motif tata = TATAWAW           # the TATA box (W = A or T)
+factor tbp recognizes tata     # DECLARED: TBP grips the TATA box
+
+# one genomic gene, annotated end to end:
+dna gene = GCGCTATAAAAGGCCTCACCATGGCAGTAAGTTTCAGTTTGGGTGCTAACACAC
+anatomy gene : promoter(1..14), utr(15..20), exon(21..26), intron(27..37), exon(38..49), utr(50..54)
+
+# the TATA box is located AND addressed — it lands in the promoter, as it should:
+sites boxes = locate(tbp, gene)
+
+# and the whole pipeline, from genome to protein. splice yields the mature message:
+# the promoter (upstream, never transcribed) and the intron (spliced) are both gone;
+# the UTRs stay. translate then scans PAST the 5′UTR to the start codon and reads the
+# coding sequence to the stop — the UTRs are kept but never read.
+rna mrna = splice(transcribe(gene))    # promoter + intron removed; UTRs kept
+protein p = translate(mrna)            # M A F G C — the CDS only

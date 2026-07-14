@@ -1,0 +1,39 @@
+# recognition — how a transcription factor finds its site (rung 7)
+#
+# The central dogma (rungs 1–5) read a gene straight through. But a cell doesn't
+# read every gene — it reads the RIGHT ones, and that decision is REGULATION.
+# The atom of regulation is a transcription factor (TF) finding where to dock.
+#
+# A TF finds its gene by SHAPE. Its DNA-binding domain grips a short sequence,
+# and it docks at EVERY place that sequence occurs — like grep'ing the whole
+# genome for a pattern. No index, no address: just a lock hunting for its key.
+#
+# Two registers, held apart (the house rule):
+#   • WHICH sequence a factor grips is DECLARED — a lock-and-key shape match, not
+#     something the language can derive. So you STATE it: `factor … recognizes …`.
+#   • WHERE that sequence occurs is COMPUTED — `locate` greps the strand and finds
+#     every hit, honestly. State the key; the tool finds the locks.
+#
+# Binding sites are DEGENERATE: the protein tolerates variation, so a consensus
+# needs more than four letters. That's what the IUPAC codes are for — here W is
+# "A or T". The TATA box below matches TATAAAA, TATATAT and TATAAAT, all with the
+# one pattern.
+
+motif tata  = TATAWAW        # the TATA box (W = A or T)
+motif gcbox = GGGCGG         # the GC box
+
+factor tbp recognizes tata   # DECLARED: TBP grips the TATA box
+factor sp1 recognizes gcbox  # DECLARED: SP1 grips the GC box
+
+# a core-promoter stretch: two GC boxes upstream, then the TATA boxes near the start
+dna promoter = GGGCGGAGCGCGGGGCGGATCCGGCTATAAAAGCACGTGCTATATATGCGCAATTATAAATGGGCGGCC
+
+# grep the same promoter for each factor's key — one pattern, several hits:
+sites gcboxes   = locate(sp1, promoter)   # SP1 docks at 1, 13, 62
+sites tataboxes = locate(tbp, promoter)   # TBP docks at 26, 41, 55
+
+# Note what this does NOT claim. `locate` says WHERE a factor CAN dock, not when
+# it's occupied, and never that the gene fires — occupancy is dynamic (a stock
+# that fills and empties) and firing an AND-gate of two factors is a threshold.
+# Those are the cell-level tools' job. Strangschrift owns the strand: the key,
+# and where it fits.

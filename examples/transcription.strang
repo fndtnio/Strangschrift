@@ -1,0 +1,22 @@
+# transcription — the same letters, a new alphabet: DNA -> RNA (rung 4)
+#
+# This is the first function that CHANGES the polymer. `transcribe` is kept the
+# smallest honest thing: a per-base map, T -> U, and nothing else. It does NOT
+# decide which strand you meant — it transcribes whatever DNA you hand it.
+#
+# That is a deliberate choice about COMPOSABILITY: the biology is not hidden
+# inside transcribe, it is written out in what you compose. RNA polymerase never
+# copies a strand — it READS the template and pairs each base, laying down the
+# complement. So "reading the template" IS complement(template), and transcribe
+# just renames T -> U on the way out.
+
+dna coding   = ATGCAGTCC
+dna template = complement(coding)                 # the partner strand, base under base
+
+# mRNA = read the template (complement it), then swap the alphabet, T -> U.
+# The complement is the polymerase pairing each base; transcribe is only the rename.
+rna mrna     = transcribe(complement(template))
+
+# And the reassuring identity: complement(template) comes back to the coding
+# strand, so the mRNA also equals the CODING strand with U for T. Same string,
+# read two ways — but the composition above is the one that shows the mechanism.

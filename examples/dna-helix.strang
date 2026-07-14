@@ -1,0 +1,13 @@
+# The DNA double helix — the same duplex the text shows, now turned in 3D.
+#
+# Nothing here is a picture: it is a strand. `coding` is what you typed; the
+# partner is the Watson-Crick complement the language COMPUTES (A-T, G-C), and
+# the 3D view lays the two out as B-form DNA — antiparallel, ~10.5 bp per turn,
+# with the unequal major and minor grooves. That geometry is a FACT of duplex
+# DNA, derived from the sequence, not a shape anyone declared. Edit the strand
+# (in the editor build) and the helix would follow it, base for base.
+#
+# ~24 bp → a little over two full turns: enough to see the helix as a helix.
+
+dna coding   = ATGCAGTCCGGATCACTGGCATAC
+dna template = complement(coding)

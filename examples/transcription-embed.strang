@@ -1,0 +1,6 @@
+dna coding   = ATGCAGTCCGGGGA
+dna template = complement(coding)
+
+# read the template by complementing it, then T→U
+
+rna mrna     = transcribe(complement(template))   

@@ -1,0 +1,13 @@
+# a gene, double-stranded — the source transcription reads
+#
+# A gene isn't a single strand; it's TWO, wound together, each the exact complement
+# of the other. To make the message, the cell splits them apart and reads just ONE —
+# the template strand. (The other one, the coding strand, happens to spell the same
+# thing the mRNA will, just with T wherever the RNA has U.)
+#
+# Below: the two strands paired, drawn ANTIPARALLEL — the template's 5' end lands on
+# the right. Three rungs hold a G-C pair, two hold an A-T (the real hydrogen bonds).
+# This is the double-stranded gene; the next diagram reads its template into mRNA.
+
+dna coding   = ATGCAGTCCGGGGA
+dna template = complement(coding)     # the partner strand — the one read as the template

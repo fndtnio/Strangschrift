@@ -1,0 +1,29 @@
+# The hairpin ribozyme — the second self-cleaver, a different shape, same trick.
+#
+# Where the hammerhead folds into a three-WAY junction, the hairpin ribozyme
+# folds into TWO stem-loop domains that dock together. Two architectures, one
+# move: the strand folds into a machine and cuts its own backbone. RNA does this
+# more than one way — that's the point of showing two.
+#
+# Same homoiconic idea: the sequence is data; folded, it is code; it operates on
+# itself. And the same honesty rules — the fold is DECLARED (dot-bracket, drawn
+# as a claim), the cleavage site is DECLARED (the language can't predict it), and
+# every asserted pair is checked as a real base pair.
+#
+# SCHEMATIC minimal hairpin ribozyme: two designed Watson-Crick stem-loops joined
+# by a hinge. Loop A (the first domain) carries the conserved core and the
+# cleavage site — the natural hairpin ribozyme cuts at an A↓G step, which is why
+# an A sits 5′ of the cut and a G just 3′ of it.
+#
+#     domain A (loop A: core + cut)      domain B (loop B)
+#          (((((( ... ))))))    hinge    (((((( ... ))))))
+
+rna hairpin = GGCAGCCUGAGAAACGCUGCCACAGUGGCCGCGAAACUGCGGCC
+
+#              GGCAGC CUGA G|A AAC GCUGCC  ACAGU  GGCCGC GAAACU GCGGCC
+#              ((((((  . . . . . . . . .  ))))))  .....  (((((( ...... ))))))
+#              stemA    loop A: core + A↓G cut     hinge   stemB   loop B
+structure fold = pair(hairpin, "((((((.........)))))).....((((((......))))))")
+
+# the A↓G scissile bond in loop A: cut after base 10 (the A), just before the G.
+cleave hairpin after 10

@@ -1,0 +1,31 @@
+# splicing — a gene is read in pieces: exons kept, introns thrown out (rung 8)
+#
+# The dogma so far read a gene straight through. Real eukaryotic genes aren't
+# continuous: the coding stretches (EXONS) are interrupted by INTRONS that the
+# cell cuts out of the transcript before it's translated. The message that
+# reaches the ribosome is edited — exon, exon, exon, spliced together.
+#
+# Two registers, the house rule again:
+#   • WHERE the introns are is DECLARED. Real splice boundaries can't be honestly
+#     derived from the letters (GT…AG occurs by chance everywhere; the spliceosome
+#     reads far more than the sequence). So you STATE the anatomy — `anatomy … :`.
+#   • The cut, GIVEN those boundaries, is COMPUTED: `splice` removes the introns
+#     and joins what's left, exactly.
+#
+# The one honest signal you CAN see: an intron begins GU and ends AG (here the
+# intron is positions 7–17, GUAAGU…CAG in the transcript). The tool shows your
+# claim; it doesn't predict it.
+
+dna gene = ATGGCAGTAAGTTTCAGTTTGGGTGCTAA
+anatomy gene : exon(1..6), intron(7..17), exon(18..29)   # 1-based; the middle is cut
+
+rna pre  = transcribe(gene)     # the pre-mRNA — the intron is still in
+rna mrna = splice(pre)          # the mature mRNA — introns gone, exons joined
+
+# the anatomy flows through transcription (same coordinates), so splice knows where
+# to cut. Translate the mature message and out comes a clean protein:
+protein spliced = translate(mrna)     # M A F G C — reads to a proper stop
+
+# and why it matters: translate the UNSPLICED transcript and the intron frameshifts
+# the reading — a different, garbled protein that never even reaches a stop codon.
+protein unspliced = translate(pre)    # M A V S F S L G A … (a warning, and wrong)

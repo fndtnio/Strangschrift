@@ -1,0 +1,37 @@
+# the regulatory wiring graph — a gene's product regulates genes (rung 10)
+#
+# This is the payoff of the whole climb. Everything so far has been about ONE
+# strand. But a transcription factor is itself a protein made by a gene — so the
+# output of one gene becomes an operator on the next. Wire those together and you
+# get a regulatory network, and Strangschrift can draw it from what you've already
+# declared: no simulation, just the topology of who can regulate whom.
+#
+# The graph is COMPUTED from three honest facts:
+#   • a factor recognizes a motif                      (DECLARED — the lock & key)
+#   • a factor is made by a gene — `… from <gene>`     (DECLARED — the produces edge)
+#   • that motif occurs in a gene's promoter           (COMPUTED — the grep)
+# Put together: gene A's product binds gene B's promoter  ⇒  A regulates B.
+#
+# The star is the SELF-LOOP. A factor whose site sits in its OWN gene's promoter
+# regulates itself — autoregulation, the latch. A few molecules read the gene,
+# which makes more, which keeps the site occupied, which makes still more: the
+# harbor fills itself, and stays full on its own no matter what first triggered it.
+
+motif trig  = CACGTG           # the external trigger's binding site
+motif swbox = TGACGT           # the switch factor's own binding site
+
+# an external signal — a factor with no source gene, so it's an INPUT to the graph:
+factor signal recognizes trig
+
+# the switch gene: its promoter carries BOTH sites; it produces the factor `swf`:
+dna switch = GGCACGTGAATGACGTCCGGATGGCATTTGGGTGCTAA
+anatomy switch : promoter(1..18), exon(19..38)
+factor swf recognizes swbox from switch     # made by switch, grips swbox → the loop
+
+# a downstream target gene: its promoter carries the switch factor's site:
+dna target = CCTGACGTAAGCGGCATGAAATTTTGCTAA
+anatomy target : promoter(1..12), exon(13..29)
+
+# wire it up. The graph comes out: signal → switch (input), switch → switch
+# (the self-loop latch), switch → target (the downstream gene it drives):
+circuit net = wire(switch, target)

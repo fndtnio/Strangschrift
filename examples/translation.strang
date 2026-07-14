@@ -1,0 +1,22 @@
+# translation — codons become a protein: RNA -> amino acids (rung 5)
+#
+# Here the clean per-base map finally BREAKS. Translation is 3 -> 1: the ribosome
+# reads the mRNA in CODONS (triplets), and each codon looks up one amino acid in
+# the genetic code. That table is internal — a fact, like base chemistry, not a
+# knob you turn.
+#
+# `translate` does the whole biological job on whatever mRNA you hand it: it scans
+# 5'->3' for the first START codon (AUG = Met), then reads codon by codon until a
+# STOP (UAA, UAG, UGA), which ends the chain and codes no amino acid. Everything
+# before the AUG and after the stop is untranslated — so it finds the open reading
+# frame for you, no separate call.
+#
+# Amino acids are a NEW alphabet — 20 letters — and they do NOT pair, so there is
+# no complement here. They're coloured by side-chain chemistry (hydrophobic /
+# polar / acidic / basic), the first hint of what will later make a protein FOLD.
+#
+# The whole central dogma, as composition: gene -> transcribe -> translate.
+
+dna gene  = GGCATGGCATTTGGGTGCTAACCC   # GGC is 5' UTR; TAA is the stop; CCC is 3' UTR
+rna mrna  = transcribe(gene)
+protein p = translate(mrna)            # scans to AUG, reads to the stop -> M A F G C

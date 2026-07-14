@@ -1,0 +1,43 @@
+# The hammerhead ribozyme — RNA that is at once the message and the machine.
+#
+# This is the pitch for RNA's homoiconicity made runnable. A strand of RNA is
+# DATA (a chain of letters). Folded, the SAME strand is CODE (a machine that
+# does chemistry). The hammerhead is the cleanest case: it folds into a three-
+# helix junction and CUTS ITS OWN BACKBONE. The program is the data it operates
+# on — the same string, read two ways.
+#
+# And notice HOW it folds: the strand pairs with ITSELF (Watson-Crick, the very
+# same complementarity that copies information). The operator that stores data
+# and the operator that builds the machine are one operator. That is the whole
+# homoiconic idea, in a molecule.
+#
+# --- honesty (the house rule) ---
+# The FOLD here is DECLARED, not predicted: we STATE the base pairs in dot-
+# bracket notation (one mark per base, written under the sequence) and the tool
+# draws the CLAIM. It never fakes a derivation. The language DOES check the one
+# honest thing — that every pair we assert is a real base pair (it is; all
+# Watson-Crick). A computed `fold(hh)` prediction is a separate, later verb.
+#
+# This is a SCHEMATIC minimal hammerhead: the conserved catalytic core (the
+# CUGA…GAAA invariants every hammerhead shares, marked below) plus three DESIGNED
+# Watson-Crick helices — exactly how engineered minimal hammerheads are built.
+# Exact core numbering varies between hammerheads; the topology does not.
+#
+#            stem II            stem III
+#              /                   \
+#        [core CUGA] --- junction --- [core GAAA]
+#                        |
+#                      stem I  (opens to the 5′/3′ ends; cleavage sits in the core)
+
+rna hh = GGCACUGAGGACGAAAGUCCGAAAGGCAUUCGUGCCAACAUGCC
+
+# the dot-bracket, aligned one mark per base:
+#          GGCA CUGA GGAC GAAA GUCC GAAA GGCA UUCG UGCC AACA UGCC
+#          (((( .... (((( .... )))) .... (((( .... )))) .... ))))
+#          stemI core  stemII  loop      stemIII loop   core  stemI
+structure fold = pair(hh, "((((....((((....))))....((((....))))....))))")
+
+# and it CUTS ITSELF. The scissile bond sits in the core next to stem I — once
+# folded, the ribozyme severs its own backbone here (a declared fact; the tool
+# can't predict a cleavage site). Same strand = enzyme AND substrate.
+cleave hh after 40

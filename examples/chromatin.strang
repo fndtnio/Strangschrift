@@ -1,0 +1,35 @@
+# chromatin — the door that shuts regardless of the signal (rung 11)
+#
+# This is the last rung, and the one that makes development possible. Access to
+# DNA is PHYSICAL: wound tight around histones, a stretch of genes becomes
+# unreadable — the sequence is still there, the factor's key still fits, but the
+# lock is behind a shut door. Which stretches are open is not in the genome; it's
+# run-time history. Two cells with identical DNA diverge because different doors
+# are open. That's why you can't skip ahead: what a cell can express depends on
+# what it has already done.
+#
+# It's the SAME circuit as rung 10 — an external signal triggers a `switch` gene
+# that latches itself on and drives a `target`. But here we close the switch's
+# promoter. `locate` still finds the sites inside (the pattern didn't change), yet
+# nothing can dock: the input edge and the self-loop latch both go BLOCKED. The
+# switch cannot turn on, no matter what signal arrives. Only `switch -> target`
+# survives — and it too is moot once the switch can't fire.
+
+motif trig  = CACGTG
+motif swbox = TGACGT
+
+factor signal recognizes trig
+
+dna switch = GGCACGTGAATGACGTCCGGATGGCATTTGGGTGCTAA
+anatomy switch : promoter(1..18), exon(19..38)
+factor swf recognizes swbox from switch
+
+dna target = CCTGACGTAAGCGGCATGAAATTTTGCTAA
+anatomy target : promoter(1..12), exon(13..29)
+
+# the door: wind the switch's promoter shut. Same sequence, but now unreachable.
+chromatin switch : closed(1..18)
+
+# the graph now shows signal -> switch and the switch's self-loop BLOCKED (dashed,
+# struck): the latch can't form, so the switch stays off. History, not signal, decided.
+circuit net = wire(switch, target)

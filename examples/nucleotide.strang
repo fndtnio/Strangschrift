@@ -1,0 +1,18 @@
+# nucleotide — the atom both DNA and RNA are spelled from (rung 1)
+#
+# A nucleotide is one letter of the genetic text. Strangschrift KNOWS the five
+# canonical bases and their chemistry, so you don't re-declare facts — you name
+# the base and the language fills in the rest (the COMPUTED register). What it
+# already knows about each:
+#   • purine (A,G) vs pyrimidine (C,T,U) — two fused rings vs one
+#   • which polymer it belongs to — A,C,G in both; T is DNA-only, U is RNA-only
+#
+# Define the five and read them side by side. The DNA/RNA split is already here,
+# in T vs U — the first decision the molecule forces. Change a line, watch it
+# update; type `nucleotide X` to see the validator reject a base that isn't one.
+
+nucleotide A
+nucleotide C
+nucleotide G
+nucleotide T
+nucleotide U

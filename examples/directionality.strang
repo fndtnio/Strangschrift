@@ -1,0 +1,24 @@
+# directionality — strands run 5'->3', and the real partner is antiparallel (rung 3)
+#
+# A strand isn't just a sequence; it has a DIRECTION. Its two ends are chemically
+# different (5' and 3'), synthesis only ever runs 5'->3', and by convention we
+# WRITE a strand 5'->3', left to right.
+#
+# This is why the double helix is ANTIPARALLEL: the partner that pairs with a
+# 5'->3' strand runs 3'->5' beneath it. So rung 2's `complement` — the per-base
+# partner in the same left-to-right order — is actually the partner written
+# 3'->5'. Watch its 5' label land on the RIGHT.
+#
+# `reverse_complement` flips it back into standard 5'->3' reading: the SAME
+# partner molecule, written from its own 5' end. So `complement` and
+# `reverse_complement` describe one strand read from opposite ends.
+#
+# And it composes: reverse_complement = complement, then reverse. `check` below
+# is built from the pieces and comes out identical to `rc`.
+
+dna coding = ATGCAGTCC
+
+dna comp = complement(coding)            # the partner, antiparallel — drawn 3'->5'
+dna rc   = reverse_complement(coding)    # the SAME partner, written 5'->3'
+
+dna check = reverse(comp)                # complement then reverse == rc
