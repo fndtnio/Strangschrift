@@ -20,12 +20,40 @@ biology as engineering.
 ```bash
 node --test               # run the full test suite (Node's built-in runner, zero deps)
 node --test --test-name-pattern "translate"   # run a subset by name
+node strangschrift-sperrwerk.js examples/insulin-maturation.strang   # export molecular formulas
 ./serve.sh [port]         # static server (default :8000) — the examples dropdown needs http://, not file://
 racket ... # N/A — this project is pure JS/HTML, unlike the rest of Hamburg
 ```
 
 There is no lint step and no `package.json` (intentional — no deps today; `.gitignore`
 covers `node_modules/` only in case tooling is ever added).
+
+## Sperrwerk export (`strangschrift-sperrwerk.js`)
+
+Sperrwerk (`../Sperrwerk`) is a refutation kernel that checks declared mechanism against
+closed laws. It cannot count atoms in a protein — it has no notion of a sequence — so
+every macromolecule in its models reports "no formula, cannot count atoms". Strangschrift
+can supply exactly that: a sequence determines composition exactly.
+
+This module computes molecular formulas (a polymer of n residues = n free residues minus
+(n-1) waters) and emits a Sperrwerk model file. **Neither tool imports the other — a text
+file is the whole interface**, and that is deliberate: the languages stay independent.
+
+Register discipline carries across the boundary:
+- **formula is COMPUTED** — the residue tables are the same class of fact as the codon
+  table, and the tests check them against published insulin values (A chain
+  `C99H155N25O35S4`, B chain `C158H234N40O42S2`, and A + B − 6H = the intact hormone
+  `C257H383N65O77S6`, tying both chains to the three disulfides).
+- **charge is NEVER emitted** — net charge at pH 7 is pKa-dependent, an estimate not a
+  fact. Sperrwerk reports a check it cannot run as *skipped* rather than passing it on a
+  guess, so the honest export is silence. Do not "improve" this by adding an estimate.
+- **a `product` (rung 12) also emits its maturation as a balanced reaction**, one water
+  per bond cut. This turns a DECLARED anatomy into arithmetic: residues no region named
+  are emitted as `unassigned` (insulin's RR at 55–56 and KR at 88–89), so a gap in an
+  anatomy shows up as a species you did not expect.
+
+`Sperrwerk/examples/insulin.yaml` is the checked-in output, and a Sperrwerk test asserts
+it still matches this generator — regenerate rather than hand-edit it.
 
 ## The two registers (the load-bearing design idea)
 
