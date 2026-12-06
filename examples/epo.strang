@@ -1,0 +1,47 @@
+# erythropoietin (EPO) — the hormone, as a molecule: sequence, parts, and declared fold
+#
+# The Strombild model `erythropoiesis` says how much EPO there is; the Schaltwerk model
+# `jak2-brake` says what it does to one receptor pair. Neither draws the molecule. This
+# file does, at the level this language has: the chain of amino acids (computed, real),
+# the cut that makes the working hormone (declared boundaries, computed cut), and the
+# secondary structure from a solved crystal (declared, honestly).
+#
+# Sequence is UniProt P01588, the 193-residue precursor, letter for letter. Its parts:
+#   • signal 1..27 — the tag that sends it into the secretory pathway, then cut off.
+#   • chain 28..193 — the hormone, 166 residues. (The form found in blood is 165: the
+#     last arginine is trimmed after secretion. The language has no verb for that trim
+#     yet, so the chain is declared as UniProt has it.)
+#
+# The fold is the EPO–receptor crystal structure of 1998 (PDB 1EER, 1.9 Å), via the
+# HELIX and STRAND features UniProt lists for it, renumbered to the mature chain. It is
+# a FOUR-HELIX BUNDLE — the same fold as growth hormone and most blood-cell cytokines:
+#   A  9–25   B  56–82   C  91–111   D  138–161   (mature numbering)
+# with short strands between A and B (30–41) and before D (133–137) that pair into a
+# small sheet, and a few one-turn helices in the long loops. Mature EPO binds two
+# receptor chains on opposite faces of this bundle, one face tightly and one weakly —
+# which is why one EPO bridges two receptors in `jak2-brake`.
+#
+# NOT in the language yet, stated here so the gap is visible rather than quietly filled:
+#   • two disulfide bonds, Cys7–Cys161 and Cys29–Cys33 (mature numbering), pinning the
+#     bundle's ends together — a declared Cys–Cys structure is the roadmap's next rung;
+#   • the sugar: three N-linked glycans at Asn24, Asn38, Asn83 and one O-linked at
+#     Ser126 — nearly 40% of the circulating molecule's mass, and the sialic-acid caps
+#     on them are what keep it in the blood (strip them and the liver clears it in
+#     minutes). A sugar is not a residue; the chain view cannot show it.
+
+# The hormone itself: the 166-residue mature chain (UniProt P01588 residues 28–193),
+# and the solved secondary structure on it, one mark per residue (H helix, E strand, C coil).
+# The chain view draws the first protein in the file, so the hormone comes first.
+protein epo = APPRLICDSRVLERYLLEAKEAENITTGCAEHCSLNENITVPDTKVNFYAWKRMEVGQQAVEVWQGLALLSEAVLRGQALLVNSSQPWEPLQLHVDKAVSGLRSLTTLLRALGAQKEAISPPDAASAAPLRTITADTFRKLFRVYSNFLRGKLKLYTGEACRTGDR
+structure fold = shape(epo, "CCCCHHHCHHHHHHHHHHHHHHHHHHHHCEEEEEEEEEEEECCCCCCHHHHEEECHHHHHHHHHHHHHHHHHHHHHHHHHHHCCCCCCCCHHHHHHHHHHHHHHHHHHHHHCCHHHHHHHCCCCCCCCCCCCEEEEEHHHHHHHHHHHHHHHHHHHHHHHHCCCCC")
+
+# Where it came from: the 193-residue precursor, its parts, and the cut. `shape` takes a
+# protein strand and a product may have several chains (insulin has two), so there is no
+# way yet to say "the fold of product X's chain"; the chain above is written out instead,
+# and a test checks it is letter-for-letter what `mature(preproEPO)` produces.
+protein preproEPO = MGVHECPAWLWLLLSLLSLPLGLPVLGAPPRLICDSRVLERYLLEAKEAENITTGCAEHCSLNENITVPDTKVNFYAWKRMEVGQQAVEVWQGLALLSEAVLRGQALLVNSSQPWEPLQLHVDKAVSGLRSLTTLLRALGAQKEAISPPDAASAAPLRTITADTFRKLFRVYSNFLRGKLKLYTGEACRTGDR
+
+anatomy preproEPO : signal(1..27), chain(28..193, EPO)
+
+# cut the signal off: what is left is the hormone
+product hormone = mature(preproEPO)

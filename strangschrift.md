@@ -288,7 +288,100 @@ stay pure and composable; the COMPUTED register stays honest.
     locatable (rung 7) but the glycan isn't a strand; and the Golgi's routing/sorting is
     Strombild's (`golgi.strombild`), not a sequence fact.
 
+13. **residues and variants** (done, 2026-10-06) — `residue <protein> : Y1007, Y368` and
+    `variant <protein> : V617F, W439X`. Which residues matter is **DECLARED** (that Y1007
+    is a phosphorylation site is mechanism, not sequence); that the letter is really there
+    is **COMPUTED** — a mismatch names what *is* there and the nearest such residue. Forced
+    by Schaltwerk, whose agents' sites were being typed from papers: a new exporter,
+    `strangschrift-schalt.js`, writes Schaltwerk `agent` lines from a `.strang` (S/T/Y →
+    `{-, P}`; missense → `{ref, alt}`; nonsense → a second, shorter agent). First example:
+    `jak2-sites.strang` — JAK2, EpoR and STAT5A from UniProt, letter for letter. The check
+    paid at once: the receptor's "Y343"/"Y429" of the literature are the mouse receptor's
+    mature-chain numbers; in the human precursor they are Y368 and Y454 (ask for Y343 and
+    the language says Q, not Y). Numbering is the strand's own; `residue` on a `product`
+    (mature-chain numbering) is a natural next step, not yet forced.
+
+14. **present — the factor arrives** (done, 2026-10-06) — `present <factor> = <n>`.
+    `locate` says where a factor *can* dock and `wire` who *can* regulate whom; neither says
+    the factor exists. A transcription factor is *made* — a STAT5 pair is the product of
+    sixteen molecular events, which is Schaltwerk's level — so presence is run-time history,
+    like chromatin, and can only be **DECLARED** here. Schaltwerk computes it and exports the
+    line (`node schaltwerk-strang.js <model> <run>`); you paste it. `present X = 0` marks
+    each of X's located hits and wiring edges **absent** (dotted ink, ∅, an empty input dot):
+    the site is found, the promoter is open, and nobody is holding the key. Applied in a
+    post-pass, so order of declaration does not matter. First example: `stat5-target.strang`
+    — a toy promoter with two GAS elements (TTCNNNGAA), STAT5pair as an external input, and
+    the pasted block from the healthy pathway. Tests on both sides regenerate the block.
+
+15. **group — the atom level** (done, 2026-11-11) — `group phosphate : [O-]P(=O)([O-])[O-]`.
+    The level *below* the nucleotide, and the first rung added because a **word** needed it
+    rather than because a sequence did: `Glossary`'s phosphate card could say what a
+    phosphate *does* and had no way to show what it *is*.
+
+    **The tool had already been counting this.** `strangschrift-sperrwerk.js` sums
+    `C10H14N5O6P` per deoxyadenosine monophosphate, and the `P` in that string is the
+    backbone phosphate that joins one letter of DNA to the next. A formula says *how many*
+    atoms; it cannot say *which is joined to which*, and so for fourteen rungs the
+    commonest phosphate in a cell was present, summed, tested against published values —
+    and unseeable.
+
+    **The right-hand side is SMILES, which is borrowed and not minted.** It is the standard
+    line notation for a molecule, it is text, and it resolves: paste
+    `[O-]P(=O)([O-])[O-]` into PubChem and it comes back as phosphate. Same rule as
+    Nordstern's `mondo:` — a parallel namespace would buy nothing but a mapping burden.
+
+    **All of it is COMPUTED, and that claim is the interesting part.** Elements, bonds and
+    formal charges are read out of the notation the way a codon is read out of a sequence;
+    formula and net charge are arithmetic over them; the 2-D positions come from a layout.
+    A reader may reasonably ask why that last one is not DECLARED like a fold, and the
+    answer is the line this rung draws: **a skeletal diagram is not a structure
+    prediction.** Its angles are a drawing convention, not a claim about where the atoms
+    are — which is why phosphate comes out as the flat four-oxygen cross every textbook
+    prints while the molecule is a tetrahedron. The card says that in as many words, under
+    the row. Predicting a *fold* remains AlphaFold's job and remains declared.
+
+    **The check that makes it honest: valence closes, and no hydrogen is invented.** Every
+    atom's bond orders plus its written hydrogens must equal one of the element's
+    capacities, shifted by its charge (O⁻ bonds once, N⁺ four times, phosphorus three or
+    five). `group x : CO` is refused naming both atoms and telling you which hydrogens are
+    missing. Silently adding them is exactly the plausible guess this family refuses
+    everywhere else — the sibling of Schaltwerk's *a phosphate from nothing is an error*.
+
+    **Drawn in CPK**, the Jmol convention every molecular viewer uses — oxygen red,
+    phosphorus orange, nitrogen blue, carbon dark — nudged just enough to sit on paper.
+    This is a deliberate break with the family's per-*base* palette (A teal, C water,
+    G gold): the colours are per-**atom** here, and recognisability outside this repo is
+    worth more than internal consistency, because a reader who learns red-is-oxygen here
+    reads it the same way in PyMOL.
+
+    **On charges, and a rule it does NOT break.** This repo's Sperrwerk export says *charge
+    is NEVER emitted*, because the net charge of a macromolecule at pH 7 is pKa-dependent —
+    an estimate, not a count. That rule stands and the export is untouched. A **formal**
+    charge in a structure diagram is a different claim: it is bookkeeping over the notation,
+    exact and checkable, which is why it can be drawn. What the card cannot tell you is the
+    *species present at a given pH* — free phosphate at pH 7.4 is mostly HPO₄²⁻, not the
+    PO₄³⁻ drawn here. `phosphate.strang` carries both the free ion and the ester for that
+    reason: the ester's 2− is what actually sits on a phosphorylated serine, and it is the
+    whole reason the mark is readable.
+
+    **Refused, by name rather than by silence:** rings (`C1CC…`) and aromatic lower-case,
+    because the layout is a tree; and any element outside `H B C N O P S F Cl Br I`.
+
 Next gaps each rung is expected to expose:
+- **residue on a product** — literature numbers often count from the mature N-terminus;
+  declaring sites on `mature(...)` output would make that convention explicit.
+- **the codon under the residue** — `V617F` at the protein level is c.1849G>T at the DNA
+  level; `diff`/`apply` (roadmap) would compute the protein variant from the gene.
+- **rings, and then a nucleotide drawn whole** (rung 15 follow-on) — the layout is a
+  tree, so a ring closure is refused. Add ring perception and a nucleotide card could
+  finally draw its three parts: base, sugar, phosphate. Today it draws the base's ring
+  system correctly — a pyrimidine as one 6-ring, a purine as a fused 6+5 — and stops
+  there, which is a third of the molecule, and the phosphate that makes a strand a strand
+  rather than a pile of letters is the part missing.
+- **a group ON a residue** — `residue <protein> : Y1007` names a site and rung 15 draws a
+  phosphate; nothing joins them. Saying *this group sits on that residue* is the obvious
+  next link, and it is also where Schaltwerk's `{-, P}` site states would finally have a
+  picture of what the `P` is.
 - **disulfide structure** — Cys-Cys bonds within/between chains, holding a mature
   product together (insulin A-B). The rung-6 `pair`/`structure` move applied to a
   peptide/product — the natural sequel to rung 12.
@@ -302,9 +395,13 @@ Next gaps each rung is expected to expose:
   site addressing to a non-promoter region.)
 - **alternative splicing** (rung 8 follow-on) — one pre-mRNA, several mature mRNAs by
   choosing which exons to keep. A *choice*, so it lives in composition, not a flag.
-## Language reference (rungs 1–12)
+## Language reference (rungs 1–15)
 
 ```
+group <name> : <SMILES>             # rung 15: the atom level. COMPUTED from the notation —
+                                    #   atoms, bonds, formal charges, formula, net charge, 2-D layout.
+                                    #   Valence must close; no hydrogens are invented.
+                                    #   No rings yet, no aromatics; CPK colours, charges drawn.
 nucleotide <letter>                 # name a canonical base; A C G T (DNA) or U (RNA)
 amino <letter>                      # name one of the 20 amino acids by 1-letter code; the
                                     #   card view draws the shared backbone + a class-coloured R-group
@@ -351,6 +448,13 @@ anatomy <protein> : signal(a..b), chain(c..d, label), propeptide(e..f), …   # 
                                     #   precursor peptide's segments (protein vocabulary; labels optional)
 product <name> = mature(<protein>)  # rung 12: cut the precursor to its mature chain(s) — keep the
                                     #   chain segments (separate chains), discard signal/propeptides.
+residue <protein> : Y1007, Y368, …  # rung 13: DECLARED residues of interest; each is CHECKED — the
+                                    #   letter must be at that position (strand's own numbering).
+variant <protein> : V617F, W439X    # rung 13: DECLARED variants, missense (V617F) or nonsense (W439X
+                                    #   or W439*); the reference letter is checked. Exported to
+                                    #   Schaltwerk by strangschrift-schalt.js.
+present <factor> = <n>              # rung 14: DECLARED presence (history; Schaltwerk exports it).
+                                    #   0 marks the factor's hits and wiring edges ABSENT.
 # ...                               # comment to end of line
 ```
 

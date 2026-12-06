@@ -177,6 +177,7 @@
       <span>Source</span>
       <span class="examples">
         <select class="tiny" id="exampleSel" title="walk the central dogma, then a real gene">
+          <option value="phosphate">0 · atoms · a group</option>
           <option value="nucleotide">1 · a base</option>
           <option value="aminoacids">· the 20 amino acids</option>
           <option value="pairing">2 · two strands pair</option>
@@ -189,6 +190,8 @@
           <option value="regulatory-circuit">10 · circuit · the wiring graph &amp; the latch</option>
           <option value="chromatin">11 · chromatin · the door that shuts</option>
           <option value="insulin-maturation">12 · mature · cut insulin from its precursor</option>
+          <option value="jak2-sites">13 · residue &amp; variant · JAK2, checked</option>
+          <option value="stat5-target">14 · present · the factor arrives</option>
           <option value="beta-globin">★ β-globin · the translation "Try It"</option>
           <option value="insulin">★ insulin · a real gene</option>
         </select>
@@ -267,6 +270,47 @@ const byId = id => document.getElementById(id);
 /* Example sources, inline — a convenience for THIS dev harness only.
  * The on-disk .strang files are the canonical copies (and what the tests parse). */
 const EXAMPLES = {
+  phosphate:
+`# phosphate — the atom level (rung 15)
+#
+# Strangschrift has always COUNTED this. A nucleoside monophosphate is
+# C10H14N5O6P, and the P in that string is the phosphate that joins one letter
+# of DNA to the next. A formula says how many atoms there are; it cannot say
+# which is joined to which, so until this rung there was no way to see one.
+#
+# \`group <name> : <SMILES>\` fixes that, and the right-hand side is not a
+# notation invented here. SMILES is the standard line notation for a molecule
+# — the FASTA of small molecules — so the line is a borrowed identifier as much
+# as a declaration: paste it into PubChem and it comes back as phosphate. Same
+# rule as \`mondo:\` in Nordstern. Borrow identifiers, never mint them.
+#
+# EVERYTHING ON THE CARD IS COMPUTED. The elements, the bonds and the charges
+# are read out of the notation the way a codon is read out of a sequence; the
+# formula and the net charge are arithmetic over them; the positions come from
+# a layout. And note what the layout is NOT: a skeletal diagram's angles are a
+# drawing convention, not a claim about where the atoms are, which is exactly
+# why this can be computed while a fold stays declared. Phosphate is really a
+# tetrahedron and is drawn flat, as every textbook draws it.
+#
+# THE CHECK THAT MAKES IT HONEST. Every atom's bonds must close its valence,
+# and no hydrogens are invented to make that happen. Try \`group x : CO\` and the
+# tool refuses it, naming both atoms and telling you which hydrogens are
+# missing — the sibling of Schaltwerk's "a phosphate from nothing is an error".
+
+group phosphate : [O-]P(=O)([O-])[O-]
+
+# The same group esterified onto something — what is actually sitting on a
+# phosphorylated serine or tyrosine. One of the three oxygens now holds the
+# protein instead of a charge, so the net charge is 2− rather than 3−. THAT is
+# the whole reason the mark is readable: two negatives land on a surface that
+# was neutral, and a pocket on another protein fits them.
+group phosphate-ester : [O-]P(=O)([O-])[OH]
+
+# For contrast, two groups with no charge at all, to show the colours are
+# per-ATOM (CPK: oxygen red, phosphorus orange, nitrogen blue, carbon dark)
+# and not per-molecule.
+group water   : [OH2]
+group ammonia : [NH3]`,
   nucleotide:
 `# nucleotide — the atom both DNA and RNA are spelled from (rung 1)
 #
@@ -680,7 +724,91 @@ dna ins = ATGGCCCTGTGGATGCGCCTCCTGCCCCTGCTGGCGCTGCTGGCCCTCTGGGGACCTGACCCAGCCGCAG
 rna mrna = transcribe(ins)               # DNA -> RNA, a per-base T -> U
 
 protein preproinsulin = translate(mrna)  # scan to the first AUG, read codons to the stop
-`
+`,
+  "jak2-sites":
+`# JAK2, its receptor, and STAT5 — the residues a signalling model names, checked (rung 13)
+#
+# Schaltwerk (../Schaltwerk) runs the EPO signalling pathway as molecular events: a kinase
+# moves a phosphate onto a tyrosine, an SH2 domain grips it, a mutation at residue 617
+# breaks a brake. Every one of those is a claim about a RESIDUE — Y1007, Y694, V617 —
+# and until now those names were typed into the Schaltwerk model by hand, from papers.
+# A hand-typed residue is the kind of plausible guess this family refuses elsewhere.
+#
+# So this file holds the real sequences (UniProt O60674 JAK2, P19235 EPOR, P42229 STAT5A,
+# letter for letter) and DECLARES which residues matter. The language CHECKS each one:
+# \`residue JAK2 : Y1007\` is only accepted if position 1007 is really a Y. Which residues
+# matter is a declared, mechanistic choice; that the letter is there is computed. Then
+# \`node strangschrift-schalt.js examples/jak2-sites.strang\` writes the Schaltwerk agent
+# declarations — the sites of each molecule, from the sequence, never retyped.
+#
+# The check earns its keep immediately. The literature calls the EPO receptor's STAT5
+# docking site "Y343" and its SHP-1 site "Y429" — the earlier Schaltwerk rungs used
+# those names. Uncomment the line below and the language answers: residue 343 of EpoR
+# is Q, not Y, and the nearest Y is 368. Those numbers are the MOUSE receptor's, counted
+# from its mature N-terminus; in the human precursor (UniProt numbering, which HGVS and
+# ClinVar also use) they are Y368 and Y454. The model was off by a species and a signal
+# peptide, and a sequence check is how you find that out.
+#
+# Variants are written the way the clinic writes them. V617F is the polycythemia vera
+# mutation (missense: 617 is V, becomes F). W439X is a stop codon in the receptor —
+# ClinVar NM_000121.4(EPOR):c.1316G>A, p.Trp439Ter — the mutation of primary familial
+# polycythemia: the receptor ends at 438 and loses Y454, so the off switch has nowhere
+# to dock. The export writes that as a second, shorter agent. What the truncation DOES
+# is Schaltwerk's to show; what it IS — which sites survive — is a sequence fact, and
+# it is computed here.
+
+protein JAK2 = MGMACLTMTEMEGTSTSSIYQNGDISGNANSMKQIDPVLQVYLYHSLGKSEADYLTFPSGEYVAEEICIAASKACGITPVYHNMFALMSETERIWYPPNHVFHIDESTRHNVLYRIRFYFPRWYCSGSNRAYRHGISRGAEAPLLDDFVMSYLFAQWRHDFVHGWIKVPVTHETQEECLGMAVLDMMRIAKENDQTPLAIYNSISYKTFLPKCIRAKIQDYHILTRKRIRYRFRRFIQQFSQCKATARNLKLKYLINLETLQSAFYTEKFEVKEPGSGPSGEEIFATIIITGNGGIQWSRGKHKESETLTEQDLQLYCDFPNIIDVSIKQANQEGSNESRVVTIHKQDGKNLEIELSSLREALSFVSLIDGYYRLTADAHHYLCKEVAPPAVLENIQSNCHGPISMDFAISKLKKAGNQTGLYVLRCSPKDFNKYFLTFAVERENVIEYKHCLITKNENEEYNLSGTKKNFSSLKDLLNCYQMETVRSDNIIFQFTKCCPPKPKDKSNLLVFRTNGVSDVPTSPTLQRPTHMNQMVFHKIRNEDLIFNESLGQGTFTKIFKGVRREVGDYGQLHETEVLLKVLDKAHRNYSESFFEAASMMSKLSHKHLVLNYGVCVCGDENILVQEFVKFGSLDTYLKKNKNCINILWKLEVAKQLAWAMHFLEENTLIHGNVCAKNILLIREEDRKTGNPPFIKLSDPGISITVLPKDILQERIPWVPPECIENPKNLNLATDKWSFGTTLWEICSGGDKPLSALDSQRKLQFYEDRHQLPAPKWAELANLINNCMDYEPDFRPSFRAIIRDLNSLFTPDYELLTENDMLPNMRIGALGFSGAFEDRDPTQFEERHLKFLQQLGKGNFGSVEMCRYDPLQDNTGEVVAVKKLQHSTEEHLRDFEREIEILKSLQHDNIVKYKGVCYSAGRRNLKLIMEYLPYGSLRDYLQKHKERIDHIKLLQYTSQICKGMEYLGTKRYIHRDLATRNILVENENRVKIGDFGLTKVLPQDKEYYKVKEPGESPIFWYAPESLTESKFSVASDVWSFGVVLYELFTYIEKSKSPPAEFMRMIGNDKQGQMIVFHLIELLKNNGRLPRPDGCPDEIYMIMTECWNNNVNQRPSFRDLALRVDQIRDNMAG
+residue JAK2 : Y1007              # the activation-loop tyrosine the partner kinase phosphorylates
+variant JAK2 : V617F              # polycythemia vera: the JH2 brake no longer holds
+
+protein EpoR = MDHLGASLWPQVGSLCLLLAGAAWAPPPNLPDPKFESKAALLAARGPEELLCFTERLEDLVCFWEEAASAGVGPGNYSFSYQLEDEPWKLCRLHQAPTARGAVRFWCSLPTADTSSFVPLELRVTAASGAPRYHRVIHINEVVLLDAPVGLVARLADESGHVVLRWLPPPETPMTSHIRYEVDVSAGNGAGSVQRVEILEGRTECVLSNLRGRTRYTFAVRARMAEPSFGGFWSAWSEPVSLLTPSDLDPLILTLSLILVVILVLLTVLALLSHRRALKQKIWPGIPSPESEFEGLFTTHKGNFQLWLYQNDGCLWWSPCTPFTEDPPASLEVLSERCWGTMQAVEPGTDDEGPLLEPVGSEHAQDTYLVLDKWLLPRNPPSEDLPGPGGSVDIVAMDEGSEASSCSSALASKPSPEGASAASFEYTILDPSSQLLRPWTLCPELPPTPPHLKYLYLVVSDSGISTDYSSGDSQGAQGGLSDGPYSNPYENSLIPAAEPLPPSYVACS
+residue EpoR : Y368, Y454         # STAT5's docking site; SHP-1's docking site (human precursor numbering)
+variant EpoR : W439X              # primary familial polycythemia: the tail ends at 438 — Y454 is gone
+# residue EpoR : Y343             # ← try it: the paper's number is the mouse receptor's
+
+protein STAT5 = MAGWIQAQQLQGDALRQMQVLYGQHFPIEVRHYLAQWIESQPWDAIDLDNPQDRAQATQLLEGLVQELQKKAEHQVGEDGFLLKIKLGHYATQLQKTYDRCPLELVRCIRHILYNEQRLVREANNCSSPAGILVDAMSQKHLQINQTFEELRLVTQDTENELKKLQQTQEYFIIQYQESLRIQAQFAQLAQLSPQERLSRETALQQKQVSLEAWLQREAQTLQQYRVELAEKHQKTLQLLRKQQTIILDDELIQWKRRQQLAGNGGPPEGSLDVLQSWCEKLAEIIWQNRQQIRRAEHLCQQLPIPGPVEEMLAEVNATITDIISALVTSTFIIEKQPPQVLKTQTKFAATVRLLVGGKLNVHMNPPQVKATIISEQQAKSLLKNENTRNECSGEILNNCCVMEYHQATGTLSAHFRNMSLKRIKRADRRGAESVTEEKFTVLFESQFSVGSNELVFQVKTLSLPVVVIVHGSQDHNATATVLWDNAFAEPGRVPFAVPDKVLWPQLCEALNMKFKAEVQSNRGLTKENLVFLAQKLFNNSSSHLEDYSGLSVSWSQFNRENLPGWNYTFWQWFDGVMEVLKKHHKPHWNDGAILGFVNKQQAHDLLINKPDGTFLLRFSDSEIGGITIAWKFDSPERNLWNLKPFTTRDFSIRSLADRLGDLSYLIYVFPDRPKDEVFSKYYTPVLAKAVDGYVKPQIKQVVPEFVNASADAGGSSATYMDQAPSPAVCPQAPYNMYPQNPDHVLDQDGEFDLDETMDVARHVEELLRRPMDSLDSRLSPPAGLFTSARGSLS
+residue STAT5 : Y694              # the tyrosine JAK2 phosphorylates; the SH2 of the partner STAT5 grips it`,
+  "stat5-target":
+`# the factor arrives — presence, exported from the molecular events (rung 14)
+#
+# Rung 10 drew who CAN regulate whom; rung 11 shut a door with chromatin. Both are about
+# the gene. Neither says whether the factor EXISTS right now — and a transcription factor
+# is made: a STAT5 pair is the product of sixteen molecular events, a hormone bridging a
+# receptor, two kinases releasing each other's brakes, two phosphates written and read.
+# That is Schaltwerk's level (../Schaltwerk), and it exports the answer as one line:
+#
+#     node schaltwerk-strang.js examples/jak2-sequence.schalt dock,dock,pair,…,dimerise
+#
+# The block below is that output, pasted. \`present STAT5pair = 1\` is DECLARED here (it is
+# history, like chromatin — the language cannot derive it), computed there, and a test on
+# each side regenerates it and insists this file still carries it verbatim. Phosphate to
+# promoter, by two text files.
+#
+# What the factor finds: a GAS element — TTCNNNGAA, the sequence STAT dimers bind — in a
+# target gene's promoter. The gene below is a TOY (a real STAT5 target such as CISH has
+# several GAS elements in its promoter; this one has two, placed by hand, so the picture is
+# small). \`locate\` finds the sites, \`wire\` draws STAT5pair as an external input to the gene.
+#
+# Now change the pasted line to \`present STAT5pair = 0\` — the export you get from the
+# starting mix, or from the healthy model with EPO removed. The sites are still found, the
+# promoter is still open, the edge is still drawn — dotted, marked ∅, "absent": the key
+# fits, the door is open, and nobody is holding the key. That is what "no hormone, no
+# signal" looks like from the gene's side.
+
+motif gas = TTCNNNGAA                   # the GAS element (gamma-activated sequence); N = any base
+factor STAT5pair recognizes gas        # DECLARED here: the pair's DNA-binding domains grip GAS
+
+dna target = GGCATTCTAGGAACGCGGTTCCCGGAATCCGGCGATGGCATTTGGGTGCTAA
+anatomy target : promoter(1..34), exon(35..52)
+
+sites docks = locate(STAT5pair, target)   # two GAS sites, both in the promoter
+
+# generated by Schaltwerk (schaltwerk-strang.js) from jak2-sequence.schalt after 16 events (dock, dock, pair, bridge, release, release, transphos, transphos, tail, recruit, activate, leave, recruit, activate, leave, dimerise) — do not edit here;
+# re-run and regenerate. A factor is a complex the model named; its count is computed from the mix. Which
+# motif it recognizes, and where that sits in a gene, is yours to declare — this only says it is there, or not.
+present STAT5pair = 1   # STAT5#1+STAT5#2
+
+circuit net = wire(target)              # STAT5pair → target: an external input, present`,
 };
 
 /* ── permalink: the strand travels in the URL hash (#s=<url-safe base64>) ──

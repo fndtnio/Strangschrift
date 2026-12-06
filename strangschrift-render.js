@@ -100,19 +100,21 @@ function createApp(refs) {
     // rung 10: when a wiring graph is declared, IT is the picture — the strands are
     // its nodes. Draw the network and stop (the source still shows the strands).
     if (model && model.circuits && model.circuits.length) { drawCircuit(model.circuits[0], W, H); return; }
+    const groups = model ? (model.groups || []) : [];
     const nts = model ? model.nucleotides : [];
     const aminos = model ? model.aminos : [];
     const strands = model ? model.strands : [];
     const products = model ? model.products : [];
-    if (!nts.length && !aminos.length && !strands.length) {
+    if (!groups.length && !nts.length && !aminos.length && !strands.length) {
       ctx.fillStyle = INK_SOFT;
       ctx.font = `italic 15px 'Fraunces', serif`;
       ctx.textAlign = "center"; ctx.textBaseline = "middle";
-      ctx.fillText("name a base  ·  nucleotide A      or a strand  ·  dna x = ATGC", W / 2, H / 2);
+      ctx.fillText("name a base  ·  nucleotide A      a strand  ·  dna x = ATGC      a group  ·  group phosphate : [O-]P(=O)([O-])[O-]", W / 2, H / 2);
       return;
     }
     // stack whatever is present, centred, with an even gap between sections
     const sections = [];
+    if (groups.length)   sections.push({ h: groupsHeight(groups, W),       draw: y => drawGroupCards(groups, W, y) });
     if (nts.length)      sections.push({ h: cardsHeight(nts, W),         draw: y => drawCards(nts, W, y) });
     if (aminos.length)   sections.push({ h: aminosHeight(aminos, W),     draw: y => drawAminoCards(aminos, W, y) });
     if (strands.length)  sections.push({ h: strandsHeight(strands, W),   draw: y => drawStrands(strands, W, y) });
@@ -120,6 +122,112 @@ function createApp(refs) {
     const GAP = 24, total = sections.reduce((s, x) => s + x.h, 0) + GAP * (sections.length - 1);
     let y = Math.max(PAD, (H - total) / 2);
     for (const s of sections) { s.draw(y); y += s.h + GAP; }
+  }
+
+  /* ---- rung 15: group cards — the atom level, drawn in CPK ------------------
+   * Atoms as discs in the Jmol/CPK colours every molecular viewer uses (oxygen
+   * red, phosphorus orange), bonds as lines, formal charges as badges. The
+   * geometry comes from the core's `layoutGroup`, which is a DIAGRAM: unit bond
+   * lengths and conventional angles, not a claim about where the atoms are. The
+   * section caption says so, because a reader who takes a flat four-oxygen cross
+   * for the shape of phosphate has learnt something false — it is a tetrahedron.
+   * -------------------------------------------------------------------------- */
+  const GROUP_W = 208, GROUP_H = 228, GROUP_GAP = 16, GROUP_NOTE = 20;
+  const groupsPerRow = W => Math.max(1, Math.floor((W - 2 * PAD + GROUP_GAP) / (GROUP_W + GROUP_GAP)));
+  function groupsHeight(groups, W) {
+    const rows = Math.ceil(groups.length / groupsPerRow(W));
+    return rows * (GROUP_H + GROUP_GAP) - GROUP_GAP + GROUP_NOTE;
+  }
+  function drawGroupCards(groups, W, oy) {
+    const perRow = groupsPerRow(W);
+    const ox = (W - (Math.min(perRow, groups.length) * (GROUP_W + GROUP_GAP) - GROUP_GAP)) / 2;
+    groups.forEach((g, i) => {
+      const col = i % perRow, row = Math.floor(i / perRow);
+      drawGroupCard(g, ox + col * (GROUP_W + GROUP_GAP), oy + row * (GROUP_H + GROUP_GAP), GROUP_W, GROUP_H);
+    });
+    ctx.fillStyle = INK_SOFT;
+    ctx.font = `italic 10.5px 'Fraunces', serif`;
+    ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillText("a diagram, not a shape — bond angles here are notation. phosphate is really a tetrahedron.",
+                 W / 2, oy + groupsHeight(groups, W) - GROUP_NOTE / 2);
+  }
+
+  function chargeLabel(q) { return q === 0 ? "" : q > 0 ? (q === 1 ? "+" : `${q}+`) : (q === -1 ? "−" : `${-q}−`); }
+
+  function drawGroupCard(g, x, y, w, h) {
+    ctx.fillStyle = PAPER; ctx.strokeStyle = INK_FAINT; ctx.lineWidth = 1.5;
+    ctx.fillRect(x, y, w, h); ctx.strokeRect(x, y, w, h);
+    const cx = x + w / 2;
+
+    // name
+    ctx.fillStyle = INK; ctx.font = `italic 16px 'Fraunces', serif`;
+    ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillText(g.name, cx, y + 20);
+
+    // fit the computed layout into the card's drawing box
+    const box = { x: x + 20, y: y + 40, w: w - 40, h: h - 40 - 58 };
+    const xs = g.pos.map(p => p.x), ys = g.pos.map(p => p.y);
+    const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys);
+    const R = 14, span = 2.6 * R;                       // room for a disc AND its charge badge at each end
+    const sx = (maxX - minX) < 1e-9 ? 1 : (box.w - span) / (maxX - minX);
+    const sy = (maxY - minY) < 1e-9 ? 1 : (box.h - span) / (maxY - minY);
+    const k = Math.max(26, Math.min(sx, sy, 54));       // px per unit bond
+    const w2 = (maxX - minX) * k, h2 = (maxY - minY) * k;
+    const P2 = g.pos.map(p => ({ x: box.x + (box.w - w2) / 2 + (p.x - minX) * k,
+                                 y: box.y + (box.h - h2) / 2 + (p.y - minY) * k }));
+
+    // bonds first, so the discs sit on top of the line ends
+    ctx.strokeStyle = INK; ctx.lineCap = "butt";
+    for (const b of g.bonds) {
+      const a = P2[b.a], c = P2[b.b];
+      const dx = c.x - a.x, dy = c.y - a.y, L = Math.hypot(dx, dy) || 1;
+      const ux = dx / L, uy = dy / L, px = -uy, py = ux;
+      const x0 = a.x + ux * (R - 2), y0 = a.y + uy * (R - 2);
+      const x1 = c.x - ux * (R - 2), y1 = c.y - uy * (R - 2);
+      const offs = b.order === 1 ? [0] : b.order === 2 ? [-2.6, 2.6] : [-4.2, 0, 4.2];
+      ctx.lineWidth = b.order === 1 ? 2.4 : 2;
+      for (const o of offs) {
+        ctx.beginPath();
+        ctx.moveTo(x0 + px * o, y0 + py * o);
+        ctx.lineTo(x1 + px * o, y1 + py * o);
+        ctx.stroke();
+      }
+    }
+
+    // atoms, in CPK
+    g.atoms.forEach((a, i) => {
+      const p = P2[i], fill = S.CPK[a.el] || "#ff69b4";
+      ctx.beginPath(); ctx.arc(p.x, p.y, R, 0, Math.PI * 2);
+      ctx.fillStyle = fill; ctx.fill();
+      ctx.lineWidth = 1.6; ctx.strokeStyle = INK; ctx.stroke();
+      ctx.fillStyle = S.CPK_LIGHT.has(a.el) ? INK : "#fdfbf5";
+      ctx.font = `600 ${a.el.length > 1 ? 11 : 13}px 'IBM Plex Mono', monospace`;
+      ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillText(a.el + (a.h ? "H" + (a.h > 1 ? a.h : "") : ""), p.x, p.y);
+      if (a.charge) {
+        // the formal charge, as a badge rather than a superscript: it has to
+        // read against a saturated CPK disc, and it is the single most
+        // important thing on this card — two negatives arriving on a surface
+        // that was neutral is the whole reason a phosphate mark is readable.
+        const q = chargeLabel(a.charge), bx = p.x + R * 0.88, by = p.y - R * 0.88, br = 9.5;
+        ctx.fillStyle = PAPER; ctx.strokeStyle = INK; ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.arc(bx, by, br, 0, Math.PI * 2);
+        ctx.fill(); ctx.stroke();
+        ctx.fillStyle = a.charge > 0 ? "#2b50dd" : "#c8451f";
+        ctx.font = `700 ${q.length > 1 ? 10 : 15}px 'IBM Plex Mono', monospace`;
+        ctx.fillText(q, bx, by + (q.length > 1 ? 0.5 : -0.5));
+      }
+    });
+
+    // formula · net charge, then the SMILES that names it
+    ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillStyle = INK; ctx.font = `600 13px 'IBM Plex Mono', monospace`;
+    const net = g.charge ? `  ${chargeLabel(g.charge)}` : "";
+    ctx.fillText(g.formula + net, cx, y + h - 44);
+    ctx.fillStyle = INK_SOFT; ctx.font = `500 9.5px 'IBM Plex Mono', monospace`;
+    ctx.fillText(g.smiles, cx, y + h - 26);
+    ctx.font = `italic 9px 'Fraunces', serif`;
+    ctx.fillText("SMILES · resolves in PubChem", cx, y + h - 12);
   }
 
   /* ---- amino-acid cards: the protein alphabet's atoms. Each card draws the SHARED
@@ -301,6 +409,9 @@ function createApp(refs) {
   // rung 11: an edge blocked by chromatin fades to grey + dashes; closed regions on a
   // strand draw as a grey hatch.
   const CIRCUIT_BLOCKED = "rgba(34,48,74,0.30)", CHROMATIN_INK = "rgba(34,48,74,0.42)";
+  // rung 14: an edge or hit whose factor is declared ABSENT (present = 0) is dotted ink — the
+  // site is there and open, the key fits, and nobody is holding the key right now.
+  const CIRCUIT_ABSENT = "rgba(34,48,74,0.55)";
   // how many overlay legend-bands a strand needs (anatomy, then chromatin, then sites)
   const overlayBandCount = (strand, siteList) => (strand.anatomy ? 1 : 0) + (strand.chromatin ? 1 : 0) + ((siteList && siteList.length) ? 1 : 0);
   // per-base region kind: intron inside a declared intron, else exon (kept — an
@@ -530,9 +641,9 @@ function createApp(refs) {
   function drawSiteOverlay(siteList, stripX, top, tw, cols, shownCount, bandY) {
     for (const s of siteList) {
       for (const h of s.hits) {
-        const blocked = h.reachable === false;
-        ctx.strokeStyle = blocked ? CHROMATIN_INK : s.color; ctx.lineWidth = 2.4;
-        ctx.setLineDash(blocked ? [3, 2] : []);
+        const blocked = h.reachable === false, absent = !!h.absent && !blocked;
+        ctx.strokeStyle = blocked ? CHROMATIN_INK : absent ? CIRCUIT_ABSENT : s.color; ctx.lineWidth = 2.4;
+        ctx.setLineDash(blocked ? [3, 2] : absent ? [1.5, 3] : []);
         for (let k = h.start0; k < h.end1; k++) {
           if (k >= shownCount) continue;
           const col = k % cols, row = Math.floor(k / cols);
@@ -549,9 +660,10 @@ function createApp(refs) {
     const chipY = bandY + SITE_LABEL_H / 2 - 1;
     for (const s of siteList) {
       const blockedN = s.hits.filter(h => h.reachable === false).length;
+      const absentAll = s.hits.length > 0 && s.hits.every(h => h.absent);
       ctx.fillStyle = s.color; ctx.fillRect(cx, chipY - 4, 8, 8); cx += 12;
       const addr = siteAddress(s.hits);
-      const label = `${s.factor || s.motif} ×${s.hits.length}${addr ? ` · ${addr}` : ""}${blockedN ? ` · ${blockedN} blocked` : ""}`;
+      const label = `${s.factor || s.motif} ×${s.hits.length}${addr ? ` · ${addr}` : ""}${blockedN ? ` · ${blockedN} blocked` : ""}${absentAll ? ` · factor absent` : ""}`;
       ctx.fillStyle = INK_SOFT; ctx.fillText(label, cx, chipY);
       cx += ctx.measureText(label).width + 16;
     }
@@ -650,38 +762,45 @@ function createApp(refs) {
       ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(name, p.x + 5, p.y);
     }
     function drawRegEdge(a, b, e) {
-      const col = e.blocked ? CIRCUIT_BLOCKED : CIRCUIT_EDGE;
+      const col = e.blocked ? CIRCUIT_BLOCKED : e.absent ? CIRCUIT_ABSENT : CIRCUIT_EDGE;
       const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
       const dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy) || 1, off = 30;
       const cxp = mx - dy / len * off, cyp = my + dx / len * off;   // control point, consistent handedness
       const s = boundaryPoint(a, cxp, cyp), t = boundaryPoint(b, cxp, cyp);
-      ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.setLineDash(e.blocked ? [5, 4] : []);
+      ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.setLineDash(e.blocked ? [5, 4] : e.absent ? [1.5, 3.5] : []);
       ctx.beginPath(); ctx.moveTo(s.x, s.y); ctx.quadraticCurveTo(cxp, cyp, t.x, t.y); ctx.stroke(); ctx.setLineDash([]);
       arrowHead(cxp, cyp, t.x, t.y, col);
       edgeLabel(cxp, cyp, e.factor, col);
-      if (e.blocked) blockMark(cxp, cyp);
+      if (e.blocked) blockMark(cxp, cyp); else if (e.absent) absentMark(cxp, cyp);
     }
     function drawSelfLoop(p, e) {
-      const col = e.blocked ? CIRCUIT_BLOCKED : CIRCUIT_SELF;
+      const col = e.blocked ? CIRCUIT_BLOCKED : e.absent ? CIRCUIT_ABSENT : CIRCUIT_SELF;
       const r = 15, topY = p.y - p.h / 2, loopCy = topY - r + 2;
-      ctx.strokeStyle = col; ctx.lineWidth = 2.4; ctx.setLineDash(e.blocked ? [5, 4] : []);
+      ctx.strokeStyle = col; ctx.lineWidth = 2.4; ctx.setLineDash(e.blocked ? [5, 4] : e.absent ? [1.5, 3.5] : []);
       ctx.beginPath(); ctx.arc(p.x, loopCy, r, Math.PI * 0.62, Math.PI * 0.30, false); ctx.stroke(); ctx.setLineDash([]);
       arrowHead(p.x - 10, loopCy + 9, p.x - 3, topY + 2, col);   // back into the node top
       edgeLabel(p.x, loopCy - r - 2, e.factor, col);
       ctx.fillStyle = col; ctx.font = `italic 9px 'Fraunces', serif`;
       ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText("latch", p.x + r + 12, loopCy);
-      if (e.blocked) blockMark(p.x, loopCy - r - 2);
+      if (e.blocked) blockMark(p.x, loopCy - r - 2); else if (e.absent) absentMark(p.x, loopCy - r - 2);
     }
     function drawInputEdge(p, e) {
-      const col = e.blocked ? CIRCUIT_BLOCKED : CIRCUIT_INPUT;
+      const col = e.blocked ? CIRCUIT_BLOCKED : e.absent ? CIRCUIT_ABSENT : CIRCUIT_INPUT;
       const dirx = Math.cos(p.ang), diry = Math.sin(p.ang);   // outward from the graph centre
       const sx = p.x + dirx * 62, sy = p.y + diry * 62, t = boundaryPoint(p, sx, sy);
-      ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.setLineDash([4, 3]);
+      ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.setLineDash(e.absent ? [1.5, 3.5] : [4, 3]);
       ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(t.x, t.y); ctx.stroke(); ctx.setLineDash([]);
       arrowHead(sx, sy, t.x, t.y, col);
-      ctx.fillStyle = col; ctx.beginPath(); ctx.arc(sx, sy, 3.5, 0, 7); ctx.fill();
+      // the input's source dot: filled when the factor is there, an empty ring when it is declared absent
+      ctx.beginPath(); ctx.arc(sx, sy, 3.5, 0, 7);
+      if (e.absent) { ctx.strokeStyle = col; ctx.lineWidth = 1.4; ctx.stroke(); } else { ctx.fillStyle = col; ctx.fill(); }
       edgeLabel((sx + t.x) / 2, (sy + t.y) / 2, e.factor, col);
-      if (e.blocked) blockMark((sx + t.x) / 2, (sy + t.y) / 2);
+      if (e.blocked) blockMark((sx + t.x) / 2, (sy + t.y) / 2); else if (e.absent) absentMark((sx + t.x) / 2, (sy + t.y) / 2);
+    }
+    function absentMark(x, y) {                    // a small ∅ above the edge label: the factor is not there
+      ctx.strokeStyle = CIRCUIT_ABSENT; ctx.lineWidth = 1.5; ctx.setLineDash([]); const r = 4.5, yy = y - 10;
+      ctx.beginPath(); ctx.arc(x, yy, r, 0, 7); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(x + r, yy - r); ctx.lineTo(x - r, yy + r); ctx.stroke();
     }
     function blockMark(x, y) {                     // a small ✕ above the edge label: chromatin shut it
       ctx.strokeStyle = CIRCUIT_SELF; ctx.lineWidth = 1.8; ctx.setLineDash([]); const s = 4, yy = y - 10;
@@ -694,12 +813,13 @@ function createApp(refs) {
     if (edges.some(e => e.self)) items.push(["autoregulates (latch)", CIRCUIT_SELF]);
     if (edges.some(e => !e.from && !e.self)) items.push(["external input", CIRCUIT_INPUT]);
     if (edges.some(e => e.blocked)) items.push(["blocked (chromatin)", CIRCUIT_BLOCKED]);
+    if (edges.some(e => e.absent && !e.blocked)) items.push(["absent (factor not present)", CIRCUIT_ABSENT]);
     ctx.textAlign = "left"; ctx.textBaseline = "middle"; ctx.font = `600 10px 'IBM Plex Mono', monospace`;
     const widths = items.map(([t]) => 18 + ctx.measureText(t).width + 16);
     let x = (W - widths.reduce((a, b) => a + b, 0)) / 2, y = H - PAD - 4;
     for (let i = 0; i < items.length; i++) {
       const [t, c] = items[i];
-      ctx.strokeStyle = c; ctx.lineWidth = 2; ctx.setLineDash(/input|blocked/.test(t) ? [4, 3] : []);
+      ctx.strokeStyle = c; ctx.lineWidth = 2; ctx.setLineDash(/absent/.test(t) ? [1.5, 3.5] : /input|blocked/.test(t) ? [4, 3] : []);
       ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + 14, y); ctx.stroke(); ctx.setLineDash([]);
       ctx.fillStyle = INK_SOFT; ctx.fillText(t, x + 18, y); x += widths[i];
     }
@@ -710,7 +830,15 @@ function createApp(refs) {
     const nts = model ? model.nucleotides : [];
     const aminos = model ? model.aminos : [];
     const strands = model ? model.strands : [];
-    if (!nts.length && !aminos.length && !strands.length) { info.innerHTML = `<div class="clock"><span>—</span><span>nothing defined</span></div>`; return; }
+    const groups = model ? (model.groups || []) : [];
+    if (!groups.length && !nts.length && !aminos.length && !strands.length) { info.innerHTML = `<div class="clock"><span>—</span><span>nothing defined</span></div>`; return; }
+    if (groups.length && !nts.length && !aminos.length && !strands.length) {
+      const atoms = groups.reduce((n, g) => n + g.atoms.length, 0);
+      const rows = [`<div class="clock"><span>${groups.length} group${groups.length > 1 ? "s" : ""}</span><span>${atoms} atom${atoms === 1 ? "" : "s"} · valence checks pass</span></div>`];
+      for (const g of groups) rows.push(stat(g.name, `${g.formula}${g.charge ? ` · net ${chargeLabel(g.charge)}` : " · neutral"} · ${g.bonds.length} bond${g.bonds.length === 1 ? "" : "s"}`));
+      info.innerHTML = rows.join("");
+      return;
+    }
     if (aminos.length && !strands.length) {
       const classes = CLASS_ORDER.filter(c => aminos.some(a => a.info.class === c));
       const rows = [`<div class="clock"><span>${aminos.length} amino acid${aminos.length > 1 ? "s" : ""}</span><span>${classes.length} class${classes.length === 1 ? "" : "es"}</span></div>`];
@@ -750,9 +878,9 @@ function createApp(refs) {
       }
       // rung 10/11: the wiring graph — edges, self-loops, and any chromatin-blocked edges
       for (const c of (model.circuits || [])) {
-        const loops = c.edges.filter(e => e.self).length, blocked = c.edges.filter(e => e.blocked).length;
-        rows.push(`<div class="clock"><span>circuit · ${c.name}</span><span>${c.edges.length} edge${c.edges.length === 1 ? "" : "s"}${loops ? ` · ${loops} latch` : ""}${blocked ? ` · ${blocked} blocked` : ""}</span></div>`);
-        for (const e of c.edges) rows.push(stat(`${e.from || "input"} → ${e.to}`, `${e.factor}${e.self ? " · latch" : ""}${e.blocked ? " · blocked" : ""}`));
+        const loops = c.edges.filter(e => e.self).length, blocked = c.edges.filter(e => e.blocked).length, absent = c.edges.filter(e => e.absent && !e.blocked).length;
+        rows.push(`<div class="clock"><span>circuit · ${c.name}</span><span>${c.edges.length} edge${c.edges.length === 1 ? "" : "s"}${loops ? ` · ${loops} latch` : ""}${blocked ? ` · ${blocked} blocked` : ""}${absent ? ` · ${absent} absent` : ""}</span></div>`);
+        for (const e of c.edges) rows.push(stat(`${e.from || "input"} → ${e.to}`, `${e.factor}${e.self ? " · latch" : ""}${e.blocked ? " · blocked" : ""}${e.absent && !e.blocked ? " · absent" : ""}`));
       }
       // rung 12: mature products — the kept chains and what was cut away
       for (const p of (model.products || [])) {

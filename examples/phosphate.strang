@@ -1,0 +1,40 @@
+# phosphate — the atom level (rung 15)
+#
+# Strangschrift has always COUNTED this. A nucleoside monophosphate is
+# C10H14N5O6P, and the P in that string is the phosphate that joins one letter
+# of DNA to the next. A formula says how many atoms there are; it cannot say
+# which is joined to which, so until this rung there was no way to see one.
+#
+# `group <name> : <SMILES>` fixes that, and the right-hand side is not a
+# notation invented here. SMILES is the standard line notation for a molecule
+# — the FASTA of small molecules — so the line is a borrowed identifier as much
+# as a declaration: paste it into PubChem and it comes back as phosphate. Same
+# rule as `mondo:` in Nordstern. Borrow identifiers, never mint them.
+#
+# EVERYTHING ON THE CARD IS COMPUTED. The elements, the bonds and the charges
+# are read out of the notation the way a codon is read out of a sequence; the
+# formula and the net charge are arithmetic over them; the positions come from
+# a layout. And note what the layout is NOT: a skeletal diagram's angles are a
+# drawing convention, not a claim about where the atoms are, which is exactly
+# why this can be computed while a fold stays declared. Phosphate is really a
+# tetrahedron and is drawn flat, as every textbook draws it.
+#
+# THE CHECK THAT MAKES IT HONEST. Every atom's bonds must close its valence,
+# and no hydrogens are invented to make that happen. Try `group x : CO` and the
+# tool refuses it, naming both atoms and telling you which hydrogens are
+# missing — the sibling of Schaltwerk's "a phosphate from nothing is an error".
+
+group phosphate : [O-]P(=O)([O-])[O-]
+
+# The same group esterified onto something — what is actually sitting on a
+# phosphorylated serine or tyrosine. One of the three oxygens now holds the
+# protein instead of a charge, so the net charge is 2− rather than 3−. THAT is
+# the whole reason the mark is readable: two negatives land on a surface that
+# was neutral, and a pocket on another protein fits them.
+group phosphate-ester : [O-]P(=O)([O-])[OH]
+
+# For contrast, two groups with no charge at all, to show the colours are
+# per-ATOM (CPK: oxygen red, phosphorus orange, nitrogen blue, carbon dark)
+# and not per-molecule.
+group water   : [OH2]
+group ammonia : [NH3]
