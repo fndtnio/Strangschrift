@@ -1,0 +1,22 @@
+{
+  "title": "Strangschrift: the central dogma as a runnable language",
+  "description": "A FASTA-native language for what a molecule is. Sequence levels are alphabets and the central dogma supplies the verbs: transcription and translation are computed from sequence and diffed against reference data. What cannot be derived — a protein fold — is DECLARED and badged as such rather than computed badly.",
+  "upload_type": "software",
+  "license": "mit",
+  "creators": [
+    {
+      "name": "Schwartz, Jeremy",
+      "affiliation": "fndtn"
+    }
+  ],
+  "keywords": [
+    "dsl",
+    "bioinformatics",
+    "molecular biology",
+    "genomics",
+    "sequence analysis",
+    "central dogma",
+    "javascript"
+  ],
+  "access_right": "open"
+}
