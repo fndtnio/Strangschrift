@@ -49,6 +49,14 @@ sequence, and it will draw a fold you asserted, but it will never pretend it
 computed a fold it didn't. (Protein structure prediction is AlphaFold's job, not a
 notation's.)
 
+**And one case where the boundary is finer than it looks.** Rung 15 draws a molecule's
+atoms and bonds from SMILES, positions included, and files the whole thing as COMPUTED.
+That is not a crack in the rule: **a skeletal diagram is not a structure prediction.**
+Its bond angles are a drawing convention, not a claim about where the atoms are — which
+is why phosphate comes out as the flat four-oxygen cross every textbook prints, while the
+molecule itself is a tetrahedron. The card says so under the row. A *fold* is a claim
+about reality and stays declared.
+
 ## Quick start
 
 ```bash
@@ -81,12 +89,15 @@ node --test
 
 ## Examples worth opening first
 
+- `examples/phosphate.strang` — **the atom level** (rung 15). A group written as SMILES,
+  drawn in CPK with its formal charges, its valence checked. The level below a base.
 - `examples/nucleotide.strang` — the five canonical bases, as cards. The atom.
 - `examples/pairing.strang` — complementarity computed both ways.
 - `examples/transcription.strang` / `translation.strang` — the central dogma, run.
 - `examples/beta-globin.strang` — a real human gene translated to its real protein.
 - `examples/hammerhead.strang` — a ribozyme folded into its three-helix junction (declared).
 - `examples/kinesin-motor.strang` — a real motor domain (PDB 1BG2), chain view.
+- `examples/epo.strang` — erythropoietin: precursor cut to the hormone, four-helix bundle declared from PDB 1EER.
 
 ## Embedding
 

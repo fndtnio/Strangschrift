@@ -1129,11 +1129,119 @@ test("layoutChain handles the empty and single-residue cases", () => {
   assert.equal(CH.layoutChain(1, 5).nodes.length, 1);
 });
 
+/* ---------------- rung 15: the atom level ---------------- */
+
+test("SMILES: phosphate parses to one P, four O, one double bond and three minus charges", () => {
+  const { atoms, bonds } = S.parseSmiles("[O-]P(=O)([O-])[O-]");
+  assert.equal(atoms.length, 5);
+  assert.deepEqual(atoms.map(a => a.el), ["O", "P", "O", "O", "O"]);
+  assert.deepEqual(atoms.map(a => a.charge), [-1, 0, 0, -1, -1]);
+  assert.equal(bonds.length, 4, "four bonds, all to the phosphorus");
+  assert.ok(bonds.every(b => b.a === 1 || b.b === 1));
+  assert.equal(bonds.filter(b => b.order === 2).length, 1);
+  assert.equal(S.groupFormula(atoms), "O4P");
+  assert.equal(S.netCharge(atoms), -3);
+  assert.deepEqual(S.valenceErrors(atoms, bonds), []);
+});
+
+test("valence: an atom whose bonds do not close is refused, and no hydrogen is invented", () => {
+  const { atoms, bonds } = S.parseSmiles("CO");
+  const bad = S.valenceErrors(atoms, bonds);
+  assert.equal(bad.length, 2, bad.join(" / "));
+  assert.match(bad[0], /C \(atom 1\) has 1 bond, and C makes 4/);
+  assert.match(bad[0], /\[CH3\]/, "it should say which hydrogens are missing");
+  assert.match(bad[1], /O \(atom 2\) has 1 bond, and O makes 2/);
+  // written out in full, the same molecule is fine
+  const full = S.parseSmiles("[CH3][OH]");
+  assert.deepEqual(S.valenceErrors(full.atoms, full.bonds), []);
+  assert.equal(S.groupFormula(full.atoms), "CH4O");
+});
+
+test("valence shifts with charge: O- bonds once, N+ bonds four times, and carbon loses one either way", () => {
+  assert.deepEqual(S.allowedValences("O", -1), [1]);
+  assert.deepEqual(S.allowedValences("N", 1), [4]);
+  assert.deepEqual(S.allowedValences("P", 0), [3, 5]);
+  assert.deepEqual(S.allowedValences("C", -1), [3]);
+  assert.deepEqual(S.allowedValences("C", 1), [3]);
+  for (const smi of ["[NH4+]", "[OH-]", "[CH3-]", "[OH2]", "O=O"]) {
+    const g = S.parseSmiles(smi);
+    assert.deepEqual(S.valenceErrors(g.atoms, g.bonds), [], smi);
+  }
+});
+
+test("the subset refuses what it cannot do, by name, instead of guessing", () => {
+  assert.throws(() => S.parseSmiles("C1CCCCC1"), /ring closure .*not supported yet/);
+  assert.throws(() => S.parseSmiles("c1ccccc1"), /aromatic notation/);
+  assert.throws(() => S.parseSmiles("[Na+]"), /no valence known for 'Na'/);
+  assert.throws(() => S.parseSmiles("C(=O)("), /unclosed/);
+  assert.throws(() => S.parseSmiles("C)"), /no matching '\('/);
+  assert.throws(() => S.parseSmiles(""), /empty SMILES/);
+});
+
+test("layout is a diagram: the busiest atom sits at the origin and every bond is one unit", () => {
+  const { atoms, bonds } = S.parseSmiles("[O-]P(=O)([O-])[O-]");
+  const pos = S.layoutGroup(atoms, bonds);
+  assert.deepEqual(pos[1], { x: 0, y: 0 }, "the phosphorus is the root");
+  for (const b of bonds) {
+    const d = Math.hypot(pos[b.a].x - pos[b.b].x, pos[b.a].y - pos[b.b].y);
+    assert.ok(Math.abs(d - 1) < 1e-9, `bond ${b.a}-${b.b} is ${d}`);
+  }
+  assert.ok(pos.every(p => p), "every atom gets a position");
+  // deterministic: same input, same numbers
+  assert.deepEqual(S.layoutGroup(atoms, bonds), pos);
+});
+
+test("group: the keyword carries SMILES, computes the card, and reports a bad one per line", () => {
+  const { model, errors } = S.parseModel("group phosphate : [O-]P(=O)([O-])[O-]\n");
+  assert.deepEqual(errors, []);
+  assert.equal(model.groups.length, 1);
+  const g = model.groups[0];
+  assert.equal(g.name, "phosphate");
+  assert.equal(g.formula, "O4P");
+  assert.equal(g.charge, -3);
+  assert.equal(g.smiles, "[O-]P(=O)([O-])[O-]");
+  assert.equal(g.pos.length, g.atoms.length);
+
+  const bad = S.parseModel("group x : CO\n");
+  assert.equal(bad.model.groups.length, 0, "a group that fails its valence check is not kept");
+  assert.ok(bad.errors.every(e => e.line === 1));
+  assert.match(bad.errors[0].msg, /group 'x'/);
+  assert.match(S.parseModel("group x\n").errors[0].msg, /needs '<name> : <SMILES>'/);
+  assert.match(S.parseModel("group : CC\n").errors[0].msg, /single name before ':'/);
+  assert.match(S.parseModel("group x :\n").errors[0].msg, /no SMILES after the ':'/);
+});
+
+test("phosphate.strang: the ester carries one charge less than the free ion, which is the point of it", () => {
+  const { model, errors } = S.parseModel(fs.readFileSync(path.join(DIR, "phosphate.strang"), "utf8"));
+  assert.deepEqual(errors, []);
+  const by = Object.fromEntries(model.groups.map(g => [g.name, g]));
+  assert.equal(by["phosphate"].charge, -3);
+  assert.equal(by["phosphate-ester"].charge, -2);
+  assert.equal(by["water"].charge, 0);
+  assert.equal(by["phosphate"].atoms.filter(a => a.el === "O").length, 4);
+});
+
 /* ---------------- every on-disk .strang parses clean ---------------- */
 
 test("nucleotide.strang defines the five canonical bases", () => {
   const { model } = ok(NUCLEOTIDE);
   assert.deepEqual(model.nucleotides.map(n => n.letter), ["A", "C", "G", "T", "U"]);
+});
+
+test("epo.strang: the written-out mature chain is exactly what mature(preproEPO) cuts, and the fold covers it", () => {
+  const { model, errors } = S.parseModel(fs.readFileSync(path.join(DIR, "epo.strang"), "utf8"));
+  assert.deepEqual(errors, []);
+  const product = model.products.find(p => p.name === "hormone");
+  const epo = model.strands.find(s => s.name === "epo");
+  assert.equal(product.chains.length, 1, "EPO matures to a single chain");
+  assert.equal(product.chains[0].seq.join(""), epo.seq.join(""), "protein epo must equal the chain mature() produces — regenerate, never hand-edit");
+  assert.equal(epo.seq.length, 166);
+  const fold = model.structures.find(st => st.name === "fold");
+  assert.equal(fold.strand, "epo"); assert.equal(fold.register, "declared"); assert.equal(fold.sstring.length, 166);
+  // the four long helices of the bundle, in mature numbering (from PDB 1EER via UniProt P01588)
+  for (const [a, b] of [[9, 25], [56, 82], [91, 111], [138, 161]]) assert.ok(/^H+$/.test(fold.sstring.slice(a - 1, b)), `helix ${a}-${b}`);
+  // the cysteines of the two disulfides sit where the comment says (the bond itself is not in the language yet)
+  for (const c of [7, 29, 33, 161]) assert.equal(epo.seq[c - 1], "C", `Cys${c}`);
 });
 
 test("every .strang file in the folder parses without errors", () => {

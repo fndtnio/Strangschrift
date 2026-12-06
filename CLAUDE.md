@@ -55,6 +55,28 @@ Register discipline carries across the boundary:
 `Sperrwerk/examples/insulin.yaml` is the checked-in output, and a Sperrwerk test asserts
 it still matches this generator — regenerate rather than hand-edit it.
 
+## Schaltwerk export (`strangschrift-schalt.js`)
+
+Schaltwerk (`../Schaltwerk`) runs molecular events over agents with sites — a phosphate
+onto JAK2's Y1007, an SH2 gripping the receptor's Y368 — and has no notion of a sequence,
+so it cannot check that a site name is a real residue. This module turns `residue` and
+`variant` declarations (rung 13) into Schaltwerk `agent` lines, every site checked letter
+for letter at parse time. **Text file is the whole interface**; the block is pasted into
+the `.schalt` model and tests on both sides regenerate it and assert it is still there.
+
+- which residues matter is DECLARED; that the letter is at that position is COMPUTED.
+- a named S/T/Y becomes `{-, P}` (chemistry); a missense variant `{ref, alt}`; a nonsense
+  variant a second, shorter agent with the surviving sites. Anything else is refused.
+- `examples/jak2-sites.strang` is the source; `Schaltwerk/examples/jak2-sequence.schalt`
+  and `pfcp.schalt` carry the output. Regenerate with
+  `node strangschrift-schalt.js examples/jak2-sites.strang`.
+
+And back (rung 14): Schaltwerk's `schaltwerk-strang.js` exports `present <factor> = <n>` —
+whether the factor exists after a named run — which is **DECLARED** here (history, like
+chromatin) and pasted into `examples/stat5-target.strang`. `present X = 0` marks X's hits
+and wiring edges `absent` (post-pass; order-independent). The renderer draws absent edges
+dotted with a ∅. Tests on both sides regenerate that block too.
+
 ## The two registers (the load-bearing design idea)
 
 Every feature is either **COMPUTED** or **DECLARED**, and the boundary is kept bright on
@@ -81,7 +103,7 @@ place language knowledge lives; renderers never re-implement chemistry.
 
 - `strangschrift.js` — the **core**: `parseModel(src)` + canonical chemistry (base/codon
   tables, `complement`, `reverse_complement`, `transcribe`, `translate`, `splice`,
-  `locate`, `wire`, `mature`, dot-bracket parsing). No DOM. UMD-wrapped:
+  `locate`, `wire`, `mature`, `residue`/`variant` checks, dot-bracket parsing). No DOM. UMD-wrapped:
   `window.Strangschrift` in the browser, `require()` in Node. **Strands are evaluated at
   parse time** (the COMPUTED register is pure), so a parsed model carries each strand's
   resolved sequence. Errors are per-line with a line number; a bad line never sinks the
@@ -122,6 +144,21 @@ takes `?model=<name>.strang` (resolved against `examples/`), plus `&editor=0` / 
   it comes from the parsed model, not a re-derivation.
 - Never draw a DECLARED thing as though it were COMPUTED (or vice versa) — the badge is the
   point.
+- **Rung 15 (`group`) draws positions and is COMPUTED, and that is not a loophole.** A
+  skeletal diagram's angles are a drawing convention, not a claim about where the atoms
+  are; a fold is a claim about reality and stays DECLARED. If a future rung wants to draw
+  something with real geometry — bond lengths, a conformation — that crosses back and must
+  be declared or refused.
+- **The `group` valence check never invents a hydrogen.** An atom whose bonds do not close
+  is an error that names the atom and the missing H. Do not "helpfully" fill them in to
+  make a SMILES parse; the refusal is the feature.
+- **Formal charge is drawn; net charge at a pH is still never emitted.** The Sperrwerk
+  export's rule stands untouched — a macromolecule's charge at pH 7 is a pKa estimate. A
+  formal charge in a diagram is bookkeeping over the notation, exact and checkable. Keep
+  the two apart, and do not let a `group` card imply which species exists at a given pH.
+- **CPK is the one place the family palette is overridden.** Atoms are coloured by element
+  (Jmol convention), not by the per-base palette, because recognisability outside this repo
+  is the point of drawing atoms at all.
 
 ## Design language
 

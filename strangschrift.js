@@ -447,12 +447,188 @@ const STRAND_FNS = {
  *   anatomy <protein> : signal(a..b), chain(c..d, label), propeptide(e..f), …
  *                                             # rung 12: a precursor peptide's segments
  *   product <name> = mature(<protein>)      # rung 12: cut to the mature chain(s)
+ *   group <name> : <SMILES>                 # rung 15: the atom level — COMPUTED
+ *                                           #   atoms, bonds, charges, formula, layout
  *   # ...                      # comment to end of line
  * Strands are evaluated at parse time (the COMPUTED register is pure), so the
  * model carries each strand's resolved sequence and the renderer stays dumb.
  * ------------------------------------------------------------------- */
+/* ---------------------------------------------------------------------
+ * RUNG 15 — THE ATOM LEVEL. `group <name> : <SMILES>`
+ *
+ * The level below the nucleotide. Strangschrift has always COUNTED atoms —
+ * `strangschrift-sperrwerk.js` sums C10H14N5O6P per dAMP and the P in that
+ * string is the backbone phosphate — and has never been able to show one. A
+ * formula is a string of element symbols; it says how many and not which is
+ * joined to which.
+ *
+ * WHY SMILES AND NOT A NOTATION OF OUR OWN. It is the standard line notation
+ * for a molecule, it is text, and it resolves: `[O-]P(=O)([O-])[O-]` pastes
+ * into PubChem and comes back as phosphate. The same rule as Nordstern's
+ * `mondo:` — identifiers are borrowed, never minted, because a parallel
+ * namespace buys nothing but a mapping burden.
+ *
+ * WHICH REGISTER. All of it is COMPUTED, and that is a claim worth defending.
+ * Elements, bonds and formal charges are read out of the notation the way the
+ * codon table is read out of a sequence. The formula and the net charge are
+ * arithmetic over those. The 2-D positions are computed too — and a skeletal
+ * diagram is **not a structure prediction**: its angles are a drawing
+ * convention, not a claim about where the atoms are. That is the line between
+ * this and a fold, which stays DECLARED because predicting one is AlphaFold's
+ * job. The card says so in as many words.
+ *
+ * WHAT IT REFUSES, loudly, rather than guessing:
+ *   • rings (`C1CC...`) and aromatic lower-case — the layout here is a tree
+ *   • an atom whose bonds do not close its valence. No implicit hydrogens are
+ *     invented: write them, or the group is refused naming the atom. This is
+ *     the sibling of Schaltwerk's "a phosphate from nothing is an error".
+ * ------------------------------------------------------------------- */
+
+// Jmol/CPK, the convention every molecular viewer uses, nudged just enough to
+// sit on paper. Recognisability is the whole point of drawing atoms at all:
+// red oxygen and orange phosphorus mean the same thing here as in PyMOL.
+const CPK = {
+  H: "#f2ece0", C: "#3b3b3b", N: "#2b50dd", O: "#e03127", P: "#f08000",
+  S: "#d9c200", F: "#49c24d", Cl: "#36b336", Br: "#9c4a1a", I: "#7a3fa0", B: "#d9a0a0",
+};
+// Light fills need ink lettering; dark fills need paper lettering.
+const CPK_LIGHT = new Set(["H", "S", "B"]);
+
+// Bonding capacity, by element, before charge. Several entries are lists
+// because the element genuinely has more than one (phosphorus 3 and 5).
+const VALENCE = { H: [1], B: [3], C: [4], N: [3], O: [2], P: [3, 5], S: [2, 4, 6],
+                  F: [1], Cl: [1], Br: [1], I: [1] };
+const ORGANIC = ["Cl", "Br", "B", "C", "N", "O", "P", "S", "F", "I"];   // two letters first
+
+// What a charge does to that capacity. For the electronegative elements and
+// for N/P a charge shifts it by exactly the charge (O⁻ bonds once, N⁺ four
+// times); carbon is the exception, where either sign costs a bond (a carbanion
+// and a carbocation both bond three times). Anything outside this table is
+// refused rather than guessed at.
+function allowedValences(el, charge) {
+  const base = VALENCE[el];
+  if (!base) return null;
+  if (el === "C") return base.map(v => v - Math.abs(charge));
+  return base.map(v => v + charge).filter(v => v >= 0);
+}
+
+/* Parse the SMILES subset. Returns { atoms, bonds } or throws with a message
+ * aimed at whoever typed the line.
+ *   atoms: [{ el, charge, h, i }]      h = hydrogens written INSIDE brackets
+ *   bonds: [{ a, b, order }]           order 1 | 2 | 3
+ */
+function parseSmiles(text) {
+  const src = String(text).trim();
+  if (!src) throw new Error("empty SMILES");
+  const atoms = [], bonds = [];
+  const stack = [];
+  let prev = null, pendingOrder = 0, i = 0;
+  const bondTo = (a, b, order) => bonds.push({ a, b, order: order || 1 });
+
+  while (i < src.length) {
+    const c = src[i];
+    if (c === "(") { if (prev === null) throw new Error("a branch '(' before any atom"); stack.push(prev); i++; continue; }
+    if (c === ")") { if (!stack.length) throw new Error("a ')' with no matching '('"); prev = stack.pop(); i++; continue; }
+    if (c === "-" || c === "=" || c === "#") { pendingOrder = c === "-" ? 1 : c === "=" ? 2 : 3; i++; continue; }
+    if (/[0-9]/.test(c)) throw new Error(`ring closure '${c}' — rings are not supported yet, and that is the next rung here, not a typo`);
+    if (/[a-z]/.test(c) && !/^(Cl|Br)/.test(src.slice(i))) throw new Error(`lower-case '${c}' is aromatic notation — write a ring explicitly, or wait for the ring rung`);
+
+    let el = null, charge = 0, h = 0;
+    if (c === "[") {
+      const close = src.indexOf("]", i);
+      if (close < 0) throw new Error("a '[' with no matching ']'");
+      const body = src.slice(i + 1, close);
+      const m = body.match(/^([A-Z][a-z]?)(?:H(\d*))?((?:\+|-)\d*|(?:\+)+|(?:-)+)?$/);
+      if (!m) throw new Error(`can't read the bracket atom '[${body}]' — expected something like [O-], [NH4+], [CH3]`);
+      el = m[1];
+      h = m[2] === undefined ? 0 : (m[2] === "" ? 1 : parseInt(m[2], 10));
+      const q = m[3] || "";
+      if (q) charge = /^\++$/.test(q) ? q.length : /^-+$/.test(q) ? -q.length
+                    : parseInt(q[0] + (q.slice(1) || "1"), 10);
+      i = close + 1;
+    } else {
+      const two = ORGANIC.find(e => src.slice(i, i + e.length) === e);
+      if (!two) throw new Error(`unexpected '${c}' — elements outside the organic subset need brackets, e.g. [Na+]`);
+      el = two; i += two.length;
+    }
+    if (!VALENCE[el]) throw new Error(`no valence known for '${el}' — this rung carries ${Object.keys(VALENCE).join(", ")} and refuses the rest rather than guessing`);
+    const idx = atoms.length;
+    atoms.push({ el, charge, h, i: idx });
+    if (prev !== null) bondTo(prev, idx, pendingOrder);
+    pendingOrder = 0;
+    prev = idx;
+  }
+  if (stack.length) throw new Error(`${stack.length} unclosed '(' — every branch needs its ')'`);
+  if (!atoms.length) throw new Error("no atoms in that SMILES");
+  return { atoms, bonds };
+}
+
+// Bond orders around each atom, hydrogens written in brackets included.
+function valenceUsed(atoms, bonds) {
+  const used = atoms.map(a => a.h);
+  for (const b of bonds) { used[b.a] += b.order; used[b.b] += b.order; }
+  return used;
+}
+
+/* The self-falsifying part: every atom's bonds must close its valence. No
+ * implicit hydrogens are invented — an unsatisfied atom is an error that names
+ * itself, because a silently-added H is exactly the plausible guess this family
+ * refuses everywhere else. */
+function valenceErrors(atoms, bonds) {
+  const used = valenceUsed(atoms, bonds), out = [];
+  atoms.forEach((a, k) => {
+    const want = allowedValences(a.el, a.charge);
+    if (!want || !want.length) { out.push(`${a.el}${chargeText(a.charge)} (atom ${k + 1}) has no valence this rung knows`); return; }
+    if (!want.includes(used[k]))
+      out.push(`${a.el}${chargeText(a.charge)} (atom ${k + 1}) has ${used[k]} bond${used[k] === 1 ? "" : "s"}, and ${a.el}${chargeText(a.charge)} makes ${want.join(" or ")}` +
+               (used[k] < Math.min(...want) ? ` — write the missing hydrogen(s), e.g. [${a.el}H${Math.min(...want) - used[k] > 1 ? Math.min(...want) - used[k] : ""}${chargeText(a.charge)}]` : ""));
+  });
+  return out;
+}
+const chargeText = q => q === 0 ? "" : q > 0 ? (q === 1 ? "+" : `${q}+`) : (q === -1 ? "−" : `${-q}−`);
+
+// C, H, then alphabetical — Hill order whenever there is carbon, and the same
+// ordering `formulaString` in the Sperrwerk export uses, so the two agree.
+function groupFormula(atoms) {
+  const n = {};
+  for (const a of atoms) { n[a.el] = (n[a.el] || 0) + 1; if (a.h) n.H = (n.H || 0) + a.h; }
+  const keys = Object.keys(n).sort((x, y) => x === "C" ? -1 : y === "C" ? 1 : x === "H" ? -1 : y === "H" ? 1 : x.localeCompare(y));
+  return keys.map(k => k + (n[k] > 1 ? n[k] : "")).join("");
+}
+const netCharge = atoms => atoms.reduce((s, a) => s + a.charge, 0);
+
+/* 2-D positions, computed: root at the origin, neighbours fanned around it,
+ * children fanned away from their parent. Deterministic, unit bond length, and
+ * a DIAGRAM — the angles are notation, not geometry. Phosphate comes out as
+ * the four-oxygen cross every biochemistry textbook draws, and the real
+ * molecule is a tetrahedron; the card says that out loud. */
+function layoutGroup(atoms, bonds) {
+  const adj = atoms.map(() => []);
+  for (const b of bonds) { adj[b.a].push(b.b); adj[b.b].push(b.a); }
+  let root = 0;
+  atoms.forEach((_, k) => { if (adj[k].length > adj[root].length) root = k; });
+  const pos = atoms.map(() => null);
+  pos[root] = { x: 0, y: 0 };
+  const queue = [{ at: root, from: null, facing: -Math.PI / 2 }];
+  while (queue.length) {
+    const { at, from, facing } = queue.shift();
+    const kids = adj[at].filter(k => k !== from);
+    if (!kids.length) continue;
+    // a root with n neighbours spreads over the full circle; deeper atoms fan
+    // forward only, so the drawing opens outward instead of folding back
+    const span = from === null ? (Math.PI * 2) * (kids.length - 1) / kids.length : Math.PI * 2 / 3;
+    const start = facing - span / 2;
+    kids.forEach((k, j) => {
+      const a = kids.length === 1 ? facing : start + span * j / (kids.length - 1);
+      pos[k] = { x: pos[at].x + Math.cos(a), y: pos[at].y + Math.sin(a) };
+      queue.push({ at: k, from: at, facing: a });
+    });
+  }
+  return pos;
+}
+
 function parseModel(src) {
-  const model = { nucleotides: [], aminos: [], strands: [], structures: [], cleavages: [], motifs: [], factors: [], sites: [], anatomies: [], circuits: [], chromatin: [], products: [] };   // strands: [{ name, polymer, seq[], source, line }]
+  const model = { groups: [], nucleotides: [], aminos: [], strands: [], structures: [], cleavages: [], motifs: [], factors: [], sites: [], anatomies: [], circuits: [], chromatin: [], products: [], residues: [], variants: [], presence: [] };   // strands: [{ name, polymer, seq[], source, line }]
   const errors = [], warnings = [];
   const err = (line, msg) => errors.push({ line, msg });
   const warn = (line, msg) => warnings.push({ line, msg });
@@ -531,6 +707,30 @@ function parseModel(src) {
       const info = baseInfo(tok[1]);
       if (!info) { err(ln, `unknown base '${tok[1]}' — canonical bases are A, C, G, T (DNA) and U (RNA)`); continue; }
       model.nucleotides.push({ letter: info.letter, info, line: ln });
+      continue;
+    }
+
+    if (kw === "group") {
+      // rung 15: the atom level. `group phosphate : [O-]P(=O)([O-])[O-]`
+      // Everything after the colon is standard SMILES, so the line is a
+      // borrowed identifier as much as a declaration — it resolves in PubChem.
+      const colon = line.indexOf(":");
+      if (colon < 0) { err(ln, "group needs '<name> : <SMILES>', e.g. `group phosphate : [O-]P(=O)([O-])[O-]`"); continue; }
+      const name = line.slice(kw.length, colon).trim();
+      const smiles = line.slice(colon + 1).trim();
+      if (!name || /\s/.test(name)) { err(ln, `group needs a single name before ':', got '${name || "(nothing)"}'`); continue; }
+      if (!smiles) { err(ln, `group '${name}' has no SMILES after the ':'`); continue; }
+      if (model.groups.some(g => g.name === name)) warn(ln, `'${name}' redefined`);
+      let parsed;
+      try { parsed = parseSmiles(smiles); }
+      catch (e) { err(ln, `group '${name}': ${e.message}`); continue; }
+      const bad = valenceErrors(parsed.atoms, parsed.bonds);
+      if (bad.length) { bad.forEach(b => err(ln, `group '${name}': ${b}`)); continue; }
+      model.groups.push({
+        name, smiles, atoms: parsed.atoms, bonds: parsed.bonds,
+        pos: layoutGroup(parsed.atoms, parsed.bonds),
+        formula: groupFormula(parsed.atoms), charge: netCharge(parsed.atoms), line: ln,
+      });
       continue;
     }
 
@@ -703,8 +903,24 @@ function parseModel(src) {
         if (!src) { err(ln, `factor '${name}' … from '${fromGene}', but no strand named '${fromGene}' yet`); continue; }
         if (src.polymer !== "DNA") { err(ln, `factor '${name}' … from '${fromGene}', but '${fromGene}' is ${src.polymer === "PROTEIN" ? "PROTEIN" : src.polymer} — a gene is DNA`); continue; }
       }
-      const f = { name, motif: motifName, consensus: mot.consensus, from: fromGene, line: ln };
+      const f = { name, motif: motifName, consensus: mot.consensus, from: fromGene, present: null, line: ln };
       model.factors.push(f); factorByName.set(name, f);
+      continue;
+    }
+
+    if (kw === "present") {
+      // rung 14: whether a factor EXISTS right now. `locate` says where a factor CAN dock and
+      // `wire` who CAN regulate whom; neither says the factor is there. That is run-time
+      // history — the product of molecular events (Schaltwerk's level, which exports this
+      // line) — so like chromatin it can only be DECLARED. `present X = 0` marks every hit
+      // and edge of X ABSENT: the key fits, the door is open, and nobody is holding the key.
+      const m = line.match(/^present\s+([A-Za-z_]\w*)\s*=\s*(\d+)$/);
+      if (!m) { err(ln, `present needs 'present <factor> = <count>', e.g. \`present STAT5pair = 1\``); continue; }
+      const f = factorByName.get(m[1]);
+      if (!f) { err(ln, `present: no factor named '${m[1]}' yet — declare it first (\`factor ${m[1]} recognizes <motif>\`)`); continue; }
+      if (f.present !== null) warn(ln, `present ${m[1]} restated (was ${f.present})`);
+      f.present = parseInt(m[2], 10);
+      model.presence.push({ factor: m[1], count: f.present, line: ln });
       continue;
     }
 
@@ -872,10 +1088,60 @@ function parseModel(src) {
       continue;
     }
 
-    err(ln, `unknown keyword '${kw}' — try 'nucleotide', 'amino', 'dna', 'rna', 'protein', 'structure', 'cleave', 'motif', 'factor', 'sites', 'anatomy', 'circuit', 'chromatin', or 'product'`);
+    if (kw === "residue" || kw === "variant") {
+      // rung 13: residues of interest, and variants, on a protein. WHICH residues matter is
+      // DECLARED (that Y1007 is a phosphorylation site is mechanism, not sequence); THAT the
+      // letter is really there is COMPUTED — `Y1007` is checked against position 1007, and a
+      // mismatch is an error that names what IS there and where the nearest such residue is.
+      // Numbering is the strand's own (1-based from Met1 for a UniProt entry). A variant is
+      // written as the literature writes it: V617F (missense), W439X or W439* (nonsense).
+      const colon = line.indexOf(":");
+      if (colon < 0) { err(ln, `${kw} needs '<protein> : <items>', e.g. \`${kw} JAK2 : ${kw === "residue" ? "Y1007, Y1008" : "V617F"}\``); continue; }
+      const tName = line.slice(kw.length, colon).trim();
+      const strand = byName.get(tName);
+      if (!strand) { err(ln, `${kw}: no strand named '${tName}' yet`); continue; }
+      if (strand.polymer !== "PROTEIN") { err(ln, `${kw} is declared on a protein, but '${tName}' is ${strand.polymer}`); continue; }
+      const items = line.slice(colon + 1).split(",").map(x => x.trim()).filter(Boolean);
+      if (!items.length) { err(ln, `${kw} ${tName}: list at least one item`); continue; }
+      const out = []; let bad = false;
+      for (const it of items) {
+        const m = kw === "residue" ? it.match(/^([A-Za-z])(\d+)$/) : it.match(/^([A-Za-z])(\d+)([A-Za-z*])$/);
+        if (!m) { err(ln, `${kw} ${tName}: cannot read '${it}' — write ${kw === "residue" ? "<letter><position>, e.g. Y1007" : "<from><position><to>, e.g. V617F, or W439X for a stop"}`); bad = true; break; }
+        const ref = m[1].toUpperCase(), pos = parseInt(m[2], 10), alt = m[3] ? m[3].toUpperCase() : null;
+        if (!AMINO[ref]) { err(ln, `${it}: '${ref}' is not an amino-acid code`); bad = true; break; }
+        if (pos < 1 || pos > strand.seq.length) { err(ln, `${it}: '${tName}' has ${strand.seq.length} residues — there is no position ${pos}`); bad = true; break; }
+        const actual = strand.seq[pos - 1];
+        if (actual !== ref) {
+          const near = strand.seq.map((c, i) => c === ref ? i + 1 : 0).filter(Boolean).sort((a, b) => Math.abs(a - pos) - Math.abs(b - pos)).slice(0, 2);
+          const hint = near.length ? ` — the nearest ${ref} ${near.length === 1 ? "is" : "are"} ${near.join(" and ")} (check the numbering: a signal peptide, or another species' sequence, shifts it)` : ` — there is no ${ref} in this protein`;
+          err(ln, `${it}: residue ${pos} of '${tName}' is ${actual}, not ${ref}${hint}`); bad = true; break;
+        }
+        if (kw === "variant") {
+          if (alt === "X" || alt === "*") out.push({ ref, pos, alt: "X", kind: "nonsense", text: `${ref}${pos}X` });
+          else {
+            if (!AMINO[alt]) { err(ln, `${it}: '${alt}' is not an amino-acid code`); bad = true; break; }
+            if (alt === ref) { err(ln, `${it}: that changes nothing`); bad = true; break; }
+            out.push({ ref, pos, alt, kind: "missense", text: `${ref}${pos}${alt}` });
+          }
+        } else out.push({ letter: ref, pos, text: `${ref}${pos}` });
+      }
+      if (bad) continue;
+      (kw === "residue" ? model.residues : model.variants).push({ target: tName, items: out, line: ln });
+      continue;
+    }
+
+    err(ln, `unknown keyword '${kw}' — try 'nucleotide', 'amino', 'dna', 'rna', 'protein', 'structure', 'cleave', 'motif', 'factor', 'sites', 'anatomy', 'circuit', 'chromatin', 'product', 'residue', 'variant', or 'present'`);
+  }
+  // rung 14, after every line: presence is history and must not depend on declaration order.
+  // A factor declared `present X = 0` marks each of its located hits and wiring edges ABSENT —
+  // the site is there and open; nobody is holding the key.
+  for (const f of model.factors) {
+    if (f.present !== 0) continue;
+    for (const st of model.sites) if (st.factor === f.name) for (const h of st.hits) h.absent = true;
+    for (const c of model.circuits) for (const e of c.edges) if (e.factor === f.name) e.absent = true;
   }
   return { model, errors, warnings };
 }
 
-return { parseModel, baseInfo, BASES, COMPLEMENT, complement, reverse, reverseComplement, transcribe, translate, aminoAcid, AMINO, CODON_TABLE, polymerAlphabet, pairBonds, canonicalPair, parseDotBracket, parseSecondary, CANON_PAIRS, IUPAC, iupacBases, motifMatches, locateMotif, spliceSeq, regionAt, REGION_KINDS, wireCircuit, isClosed, matureProduct, PROTEIN_KINDS };
+return { parseModel, parseSmiles, valenceErrors, groupFormula, netCharge, layoutGroup, allowedValences, CPK, CPK_LIGHT, VALENCE, baseInfo, BASES, COMPLEMENT, complement, reverse, reverseComplement, transcribe, translate, aminoAcid, AMINO, CODON_TABLE, polymerAlphabet, pairBonds, canonicalPair, parseDotBracket, parseSecondary, CANON_PAIRS, IUPAC, iupacBases, motifMatches, locateMotif, spliceSeq, regionAt, REGION_KINDS, wireCircuit, isClosed, matureProduct, PROTEIN_KINDS };
 });
